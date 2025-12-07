@@ -3,9 +3,9 @@
 HSL DataCore is the core engine of the HappyStep Labs Data Platform Builder.  
 It reads a **data contract** (YAML) and automatically generates:
 
-- ✅ dbt model SQL files  
-- ✅ dbt `schema.yml`  
-- ✅ Airflow DAG boilerplate  
+- dbt model SQL files  
+- dbt `schema.yml`  
+- Airflow DAG boilerplate  
 
 This is the foundation for the upcoming DataCore backend and UI.  
 For now, the project focuses on **contract → code generation**.
@@ -19,23 +19,35 @@ For now, the project focuses on **contract → code generation**.
 ```bash
 git clone https://github.com/yourusername/hsl-datacore.git
 cd hsl-datacore
+```
 
+### Create/Activate Python Environment
+
+``` bash
 python3 -m venv .venv
 source .venv/bin/activate     # macOS / Linux
 # OR
 .\.venv\Scripts\activate     # Windows
+```
 
-python3 -m venv .venv
-source .venv/bin/activate     # macOS / Linux
-# OR
-.\.venv\Scripts\activate     # Windows
+### Install Python Dependencies
 
+```bash 
+pip3 install -r requirements.txt
+
+```
+
+# Generate Project with CLI
+
+```bash
 hsl-datacore generate \
     examples/contracts/customers_orders.yml \
     --output ./examples/generated_project
 ```
 
 ## Directory Structure
+
+```
 hsl-datacore/
 ├─ src/hsl_datacore/
 │  ├─ contracts/
@@ -49,10 +61,12 @@ hsl-datacore/
 ├─ README.md
 ├─ requirements.txt
 └─ .gitignore
+```
 
 ## Data Contract Format (v0)
 An example contract (examples/contracts/customers_orders.yml):
 
+```yaml
 dataset_name: customers_orders
 layer: staging
 owner: data_team
@@ -81,6 +95,7 @@ quality_rules:
 tags:
   - staging
   - finance
+```
 
 ##  CLI Reference
 
