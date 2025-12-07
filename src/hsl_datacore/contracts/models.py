@@ -27,6 +27,10 @@ class Contract(BaseModel):
     owner: str
     source: Source
 
+    # new dbt-specific fields
+    dbt_schema: str = "analytics"  # logical dbt schema name
+    materialization: Literal["view", "table", "incremental"] = "view"
+
     # internal name: columns, external YAML key: schema
     columns: List[Column] = Field(..., alias="schema")
 

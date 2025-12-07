@@ -1,6 +1,8 @@
 dataset_name: products
 layer: staging
 owner: data_team
+dbt_schema: analytics_staging
+materialization: table
 source:
   type: s3_csv
   path: s3://company-raw/catalog/products.csv

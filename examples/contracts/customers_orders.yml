@@ -1,6 +1,8 @@
 dataset_name: customers_orders
 layer: staging
 owner: data_team
+dbt_schema: analytics_staging
+materialization: view
 source:
   type: s3_csv
   path: s3://company-raw/customers/orders.csv

@@ -28,7 +28,12 @@ def _tests_for_column(
 
 def generate_dbt_model_sql(contract: Contract) -> str:
     cols = ",\n    ".join([c.name for c in contract.columns])
-    return f"""SELECT
+    return f"""{{{{ config(
+    materialized='{contract.materialization}',
+    schema='{contract.dbt_schema}'
+) }}}}
+
+SELECT
     {cols}
 FROM {{% raw %}}{{{{ source('{contract.layer}', '{contract.dataset_name}') }}}}{{% endraw %}}
 """
