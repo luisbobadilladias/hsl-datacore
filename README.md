@@ -37,7 +37,7 @@ pip3 install -r requirements.txt
 
 ```
 
-# Generate Project with CLI
+### Generate Project with CLI
 
 ```bash
 hsl-datacore generate \
