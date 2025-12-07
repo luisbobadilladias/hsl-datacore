@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.env
+.venv/
+venv/
+ENV/
+
+# IDEs
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+
+# Generated output
+examples/generated_project/
+
+# Virtual envs
+*.swp
+*.swo
+
+# Build artifacts
+dist/
+build/
