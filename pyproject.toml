@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.scripts]
-hsl-datacore = "hsl_datacore.cli.main:run"
+hsl-datacore = "hsl_datacore.cli.main:app"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
