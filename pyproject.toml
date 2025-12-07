@@ -1,2 +1,28 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hsl-datacore"
+version = "0.1.0"
+description = "Core engine for HappyStep Labs DataCore: data contracts → dbt + Airflow."
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [
+  { name = "Luis Bobadilla" }
+]
+dependencies = [
+  "pydantic>=1.10,<2.0",
+  "PyYAML>=6.0",
+  "typer>=0.9",
+  "colorama>=0.4"
+]
+
 [project.scripts]
 hsl-datacore = "hsl_datacore.cli.main:run"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]

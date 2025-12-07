@@ -1,8 +1,11 @@
 # src/hsl_datacore/io/filesystem.py
 from pathlib import Path
-from .contracts.models import Contract
-from .generators.dbt import generate_dbt_model_sql, generate_dbt_schema_yaml
-from .generators.airflow import generate_airflow_dag
+from hsl_datacore.contracts.models import Contract
+from hsl_datacore.generators.dbt import (
+    generate_dbt_model_sql,
+    generate_dbt_schema_yaml,
+)
+from hsl_datacore.generators.airflow import generate_airflow_dag
 
 def write_project_files(contract: Contract, base_path: Path) -> None:
     dbt_models_path = base_path / "dbt" / "models" / contract.layer

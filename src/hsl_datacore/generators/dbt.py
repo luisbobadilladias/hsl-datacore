@@ -1,16 +1,18 @@
 # src/hsl_datacore/generators/dbt.py
-from .contracts.models import Contract
+from hsl_datacore.contracts.models import Contract
 
 def generate_dbt_model_sql(contract: Contract) -> str:
-    cols = ",\n    ".join([c.name for c in contract.schema])
+    cols = ",\n    ".join([c.name for c in contract.columns])
     return f"""SELECT
     {cols}
 FROM {{% raw %}}{{{{ source('{contract.layer}', '{contract.dataset_name}') }}}}{{% endraw %}}
 """
 
+
 def generate_dbt_schema_yaml(contract: Contract) -> str:
-    # very basic first version
-    cols_yaml = "\n".join([f"      - name: {c.name}" for c in contract.schema])
+    cols_yaml = "\n".join(
+        [f"      - name: {c.name}" for c in contract.columns]
+    )
 
     return f"""version: 2
 

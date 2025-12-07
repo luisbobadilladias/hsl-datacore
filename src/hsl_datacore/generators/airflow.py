@@ -1,5 +1,5 @@
 # src/hsl_datacore/generators/airflow.py
-from .contracts.models import Contract
+from hsl_datacore.contracts.models import Contract
 
 def generate_airflow_dag(contract: Contract) -> str:
     return f"""from airflow import DAG
