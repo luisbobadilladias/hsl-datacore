@@ -1,0 +1,28 @@
+dataset_name: products
+layer: staging
+owner: data_team
+source:
+  type: s3_csv
+  path: s3://company-raw/catalog/products.csv
+  schedule: "0 4 * * *"
+schema:
+  - name: product_id
+    type: string
+    nullable: false
+  - name: name
+    type: string
+    nullable: false
+  - name: category
+    type: string
+    nullable: true
+  - name: price
+    type: decimal
+    nullable: true
+quality_rules:
+  - type: not_null
+    columns: [product_id, name]
+  - type: unique
+    columns: [product_id]
+tags:
+  - staging
+  - catalog
