@@ -1,3 +1,5 @@
+# ⚠️ Project Status: Archived
+
 # HSL DataCore
 
 **Version:** `v0.1.1`  
