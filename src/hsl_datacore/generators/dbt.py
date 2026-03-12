@@ -20,8 +20,7 @@ def _tests_for_column(
         if rule.type in ("not_null", "unique"):
             tests.append(rule.type)
         elif rule.type == "accepted_values":
-            params = rule.params or {}
-            tests.append({"accepted_values": params})
+            tests.append({"accepted_values": {"values": rule.values or []}})
 
     return tests
 
@@ -61,12 +60,17 @@ def generate_dbt_schema_yaml(contract: Contract) -> str:
                 if isinstance(t, str):
                     lines.append(f"          - {t}")
                 else:
-                    # dict like {"accepted_values": {...}}
-                    for name, params in t.items():
-                        if params:
-                            lines.append(f"          - {name}: {params}")
-                        else:
-                            lines.append(f"          - {name}")
+                    # dict like {"accepted_values": {"values": [...]}}
+                    for test_name, test_body in t.items():
+                        lines.append(f"          - {test_name}:")
+                        if isinstance(test_body, dict):
+                            for key, val in test_body.items():
+                                if isinstance(val, list):
+                                    lines.append(f"              {key}:")
+                                    for item in val:
+                                        lines.append(f"                - {item}")
+                                else:
+                                    lines.append(f"              {key}: {val}")
 
     # final newline for nice files
     return "\n".join(lines) + "\n"

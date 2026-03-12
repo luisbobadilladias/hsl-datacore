@@ -12,7 +12,7 @@ class Column(BaseModel):
 class QualityRule(BaseModel):
     type: Literal["not_null", "unique", "accepted_values"]
     columns: List[str]
-    params: Optional[dict] = None
+    values: Optional[List[str]] = None  # required when type == "accepted_values"
 
 
 class Source(BaseModel):
