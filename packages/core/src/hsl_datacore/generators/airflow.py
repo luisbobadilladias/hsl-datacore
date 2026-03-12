@@ -2,19 +2,20 @@
 from hsl_datacore.contracts.models import Contract
 
 
-def _ingest_operator_block(contract: Contract) -> str:
-    """Return the import line(s) and operator definition for the source type."""
-    source_type = contract.source.type
-    source_path = contract.source.path
+def _ingest_operator_block(contract: Contract):
+    """Return (extra_import, ingest_fn, ingest_task) strings for the source type."""
+    server = contract.primary_server
+    source_type = server.type if server else "unknown"
+    source_path = server.location if server else ""
 
-    if source_type == "s3_csv":
+    if source_type == "s3":
         return (
             "from airflow.operators.python import PythonOperator\n",
             f"""\
 def _ingest(**context):
-    # TODO: implement S3 CSV ingestion
+    # TODO: implement S3 ingestion
     # source: {source_path}
-    raise NotImplementedError("S3 CSV ingestion not yet implemented")
+    raise NotImplementedError("S3 ingestion not yet implemented")
 
 
 """,
@@ -85,7 +86,7 @@ default_args = {{
 
 {ingest_fn}with DAG(
     dag_id="{contract.dataset_name}_ingestion",
-    schedule="{contract.source.schedule}",
+    schedule="{contract.x_hsl.schedule}",
     start_date=datetime(2024, 1, 1),
     catchup=False,
     max_active_runs=1,

@@ -1,9 +1,10 @@
 # HSL DataCore — Implementation Runbook
 
-**Version:** v0.1.1
-**Last updated:** 2026-03-09
+**Version:** v0.2.0
+**Last updated:** 2026-03-12
 
-This document tracks everything that still needs to be built in this repo before handing off to `hsl-datacore-api`.
+This monorepo contains three packages: `core`, `api`, and `ui`.
+This runbook tracks outstanding work across all three.
 
 ---
 
@@ -15,151 +16,155 @@ This document tracks everything that still needs to be built in this repo before
 
 ---
 
-## 1. Airflow DAG Generator
+## Completed
 
-**File:** `src/hsl_datacore/generators/airflow.py`
-
-Current state: generates a skeleton DAG with empty `EmptyOperator` start/end tasks. No real ingestion logic.
-
-### Tasks
-
-- [ ] Add `default_args` block (owner, retries, retry_delay, email_on_failure)
-- [ ] Add source-specific stub operators based on `source.type`:
-  - [ ] `s3_csv` → `S3FileTransformOperator` or `PythonOperator` stub
-  - [ ] `postgres` → `PostgresOperator` stub
-  - [ ] `kinesis` → `PythonOperator` stub with Kinesis comment
-- [ ] Wire up start → ingest → end task dependencies
-- [ ] Use `contract.owner` in `default_args`
-- [ ] Use `contract.tags` as DAG tags (already partially done)
-- [ ] Add `catchup=False` and `max_active_runs=1` defaults
-
----
-
-## 2. CLI Enhancements
-
-**File:** `src/hsl_datacore/cli/main.py`
-
-### Tasks
-
-- [ ] Add `--validate-only` flag — load and validate contract without writing any files
-- [ ] Add `--dry-run` flag — print what would be generated without writing files
-- [ ] Add input validation before generation (check file exists, valid YAML, Pydantic errors surfaced cleanly)
-- [ ] Support glob/directory input for batch processing multiple contracts at once
-- [ ] Add `--verbose` / `-v` flag for debug output
+- `[x]` ODCS v3.1.0 contract model (Pydantic)
+- `[x]` ODCS contract loader
+- `[x]` datacontract-cli integration for `--validate-only`
+- `[x]` dbt SQL generator (config block + SELECT)
+- `[x]` dbt schema.yml generator with tests from ODCS properties
+- `[x]` `accepted_values` derived from `enum` field
+- `[x]` `not_null` derived from `required: true`
+- `[x]` `unique` derived from `quality: [{type: unique}]`
+- `[x]` Airflow DAG generator — `default_args`, source stubs (s3, postgres, kinesis), task chain
+- `[x]` CLI `--validate-only` flag
+- `[x]` 27 passing tests across contracts, dbt, and Airflow
+- `[x]` Monorepo structure (`packages/core`, `packages/api`, `packages/ui`)
+- `[x]` FastAPI stub (`/health`, `/contracts/validate`, `/generate`)
+- `[x]` UI stub (Data Contract Editor integration instructions)
+- `[x]` Example contracts in ODCS format (customers_orders, products, orders_status)
 
 ---
 
-## 3. Rich CLI Output
+## packages/core
 
-**Files:** `src/hsl_datacore/cli/main.py`, any generator
+### 1. Rich CLI Output
 
-Dependencies `rich` and `colorama` are already installed but unused.
+**File:** `packages/core/src/hsl_datacore/cli/main.py`
 
-### Tasks
+`rich` and `colorama` are already in dependencies but unused.
 
-- [ ] Replace plain `print()` with `rich.console.Console`
-- [ ] Add colored success / warning / error messages
-- [ ] Show a summary table of files generated (path, size, type)
-- [ ] Surface Pydantic validation errors in a readable format
-- [ ] Add a progress spinner for multi-contract batch runs
-
----
-
-## 4. Project Layout Generator
-
-New module needed: `src/hsl_datacore/generators/project.py`
-
-### Tasks
-
-- [ ] Generate `dbt_project.yml` from contract metadata (project name, profile, model paths)
-- [ ] Generate `dbt/macros/` directory with a placeholder macro file
-- [ ] Generate `dbt/tests/` directory with a placeholder singular test file
-- [ ] Generate `profiles.yml` stub (dev target only)
-- [ ] Wire into `io/filesystem.py` → `write_project_files()`
-- [ ] Wire into CLI `generate` command (opt-in flag `--full-project`)
+- [ ] Replace `typer.echo()` with `rich.console.Console` calls
+- [ ] Colored success / warning / error messages
+- [ ] Summary table of files generated (path, artifact type)
+- [ ] Surface Pydantic / ODCS validation errors in readable format
 
 ---
 
-## 5. dbt SQL Generator Improvements
+### 2. CLI: Additional Flags
 
-**File:** `src/hsl_datacore/generators/dbt.py`
-
-### Tasks
-
-- [ ] Handle `accepted_values` quality rule — pass `values` list into dbt test YAML
-- [ ] Add column descriptions to `schema.yml` (currently empty `description: ""`)
-- [ ] Use `contract.owner` as model meta in `schema.yml`
-- [ ] Add `freshness_sla` support when added to contract spec (future)
-- [ ] Validate that column names in `quality_rules` actually exist in `schema`
+- [ ] `--dry-run` — print what would be generated without writing files
+- [ ] `--verbose` / `-v` — debug output (show parsed contract fields)
+- [ ] Batch input — accept a directory or glob of contract YAMLs
 
 ---
 
-## 6. Contract Model Expansion
+### 3. Project Layout Generator
 
-**File:** `src/hsl_datacore/contracts/models.py`
+New module: `packages/core/src/hsl_datacore/generators/project.py`
 
-### Tasks
-
-- [ ] Add `freshness_sla` field (e.g., `max_hours: int`)
-- [ ] Add `partitioning` field (partition column + type)
-- [ ] Add `db_schema` field (target database schema, separate from `dbt_schema`)
-- [ ] Add `owners` list (multiple owners, not just one string)
-- [ ] Add `description` field at contract level and per-column level
-- [ ] Add `version` field to contract spec itself
-- [ ] Validate `layer` is one of known values (`raw`, `staging`, `intermediate`, `mart`)
+- [ ] Generate `dbt_project.yml` from contract metadata
+- [ ] Generate `dbt/macros/` placeholder
+- [ ] Generate `dbt/tests/` placeholder
+- [ ] Generate `profiles.yml` stub (dev target)
+- [ ] Wire into `write_project_files()` behind `--full-project` flag
 
 ---
 
-## 7. Test Coverage
+### 4. Contract Model Expansion (ODCS extensions)
 
-**Files:** `tests/`
+**File:** `packages/core/src/hsl_datacore/contracts/models.py`
 
-### Tasks
+All additions go into `HSLExtensions` or as proper ODCS fields.
 
-- [ ] `test_generators_airflow.py` — write tests for:
-  - [ ] DAG ID matches `dataset_name`
-  - [ ] Schedule matches `source.schedule`
-  - [ ] `default_args` block present
-  - [ ] Tags included
-- [ ] `test_contracts.py` — write tests for:
-  - [ ] Contract loads correctly from YAML
-  - [ ] Pydantic raises on missing required fields
-  - [ ] Invalid layer value raises validation error (once enum added)
-  - [ ] `accepted_values` quality rule parses `params` correctly
-- [ ] Add test for CLI `generate` command (subprocess or Typer test runner)
-- [ ] Add test for `write_project_files()` using `tmp_path` fixture
+- [ ] `freshness_sla` — `max_hours: int` (ODCS has an SLA section)
+- [ ] `partitioning` — partition column + type
+- [ ] Per-property `description` — already in model, populate from contract YAML
+- [ ] `owners` list — ODCS has a `team` section; map multiple owners
 
 ---
 
-## 8. Example Contracts
+### 5. Additional Example Contracts
 
-**Files:** `examples/contracts/`
+**Files:** `packages/core/examples/contracts/`
 
-### Tasks
-
-- [ ] Add a `postgres` source example contract
-- [ ] Add a `kinesis` source example contract
-- [ ] Add an example with `accepted_values` quality rule and params
-- [ ] Add an example using `freshness_sla` (once added to model)
+- [ ] `postgres` source example
+- [ ] `kinesis` source example
+- [ ] Contract with `freshness_sla` (once added to model)
 
 ---
 
-## 9. .gitignore / Repo Hygiene
+### 6. Test Coverage Gaps
 
-### Tasks
+- [ ] Test for `write_project_files()` using `tmp_path` fixture
+- [ ] Test CLI `generate` command (Typer test runner or subprocess)
+- [ ] Test `--dry-run` once implemented
+- [ ] Test Pydantic raises on missing required ODCS fields (`apiVersion`, `kind`, etc.)
 
-- [ ] Ensure `examples/generated_project/` is gitignored (generated output should not be committed)
-- [ ] Add `__pycache__/` and `.pytest_cache/` to `.gitignore` if not already there
+---
+
+## packages/api
+
+### 7. API: Core Routes (stub → real)
+
+**Files:** `packages/api/src/hsl_api/routers/`
+
+- [ ] `POST /contracts` — save a contract (in-memory or DB)
+- [ ] `GET /contracts` — list saved contracts
+- [ ] `GET /contracts/{id}` — fetch a contract by ID
+- [ ] `DELETE /contracts/{id}` — remove a contract
+- [ ] `POST /contracts/{id}/generate` — trigger generation for a saved contract
+
+---
+
+### 8. API: Storage Layer
+
+- [ ] Decide on storage (SQLite for dev, Postgres for prod)
+- [ ] Add SQLAlchemy or SQLModel models
+- [ ] Add Alembic migrations
+
+---
+
+### 9. API: GitHub PR Automation
+
+- [ ] `POST /contracts/{id}/pr` — open a GitHub PR with generated dbt + Airflow files
+- [ ] GitHub token config via environment variable
+- [ ] Target repo + branch configurable per request
+
+---
+
+### 10. API: Tests
+
+- [ ] Test `/health`
+- [ ] Test `/contracts/validate` (valid + invalid contract)
+- [ ] Test `/generate` (assert all three artifacts present)
+
+---
+
+## packages/ui
+
+### 11. UI: Custom Wrapper
+
+The Data Contract Editor works out of the box for ODCS contracts.
+When ready for a custom-branded experience:
+
+- [ ] Scaffold Next.js or Vite + React app
+- [ ] Embed Data Contract Editor as a component
+- [ ] Add custom form fields for `x_hsl` extension block (layer, dbt_schema, materialization, schedule)
+- [ ] Connect to API: wire "Generate" button to `POST /generate`
+- [ ] Wire "Validate" button to `POST /contracts/validate`
+- [ ] Show generated artifact preview (SQL, YAML, Python) in the UI
 
 ---
 
 ## Completion Order (Recommended)
 
-1. **Airflow DAG generator** — highest value gap, core feature
-2. **Rich CLI output** — deps already installed, quick win
-3. **`--validate-only` + `--dry-run` CLI flags** — needed for API integration later
-4. **Test coverage** — airflow tests + contract tests
-5. **`accepted_values` dbt fix** — bug-level gap in existing feature
-6. **Contract model expansion** — adds fields the roadmap depends on
-7. **Project layout generator** — new module, bigger lift
-8. **Example contracts** — docs/examples, do last
+1. **Rich CLI output** — quick win, deps installed
+2. **API storage layer** — needed before contract CRUD routes
+3. **API contract CRUD** — core API functionality
+4. **API tests** — before shipping
+5. **Project layout generator** — useful for onboarding users
+6. **Contract model expansion** — `freshness_sla`, partitioning
+7. **CLI batch + dry-run** — power user features
+8. **GitHub PR automation** — high-value, medium complexity
+9. **UI custom wrapper** — last, after API is stable

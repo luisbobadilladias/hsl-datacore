@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hsl-datacore"
-version = "0.1.1"
-description = "Core engine for HappyStep Labs DataCore: data contracts → dbt + Airflow."
+version = "0.2.0"
+description = "HSL DataCore core engine: ODCS contracts → dbt + Airflow."
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [
@@ -15,8 +15,14 @@ dependencies = [
   "pydantic>=1.10,<2.0",
   "PyYAML>=6.0",
   "typer>=0.9",
-  "colorama>=0.4"
+  "colorama>=0.4",
+  "rich>=13.0",
 ]
+
+[project.optional-dependencies]
+# Requires Python 3.10+
+validation = ["datacontract-cli[all]>=0.10.0"]
+dev = ["pytest>=7.0"]
 
 [project.scripts]
 hsl-datacore = "hsl_datacore.cli.main:app"
@@ -26,3 +32,6 @@ package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

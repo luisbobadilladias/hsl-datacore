@@ -1,0 +1,38 @@
+apiVersion: 3.1.0
+kind: DataContract
+id: urn:datacontract:staging:orders_status
+status: active
+name: orders_status
+description: Order status tracking table
+owner: data_team
+tags:
+  - staging
+  - orders
+
+x_hsl:
+  layer: staging
+  dbt_schema: analytics_staging
+  materialization: view
+  schedule: "0 6 * * *"
+
+servers:
+  source:
+    type: s3
+    location: s3://company-raw/orders/status.csv
+
+schema:
+  - name: orders_status
+    type: table
+    properties:
+      - name: order_id
+        type: string
+        required: true
+        quality:
+          - type: unique
+      - name: status
+        type: string
+        required: true
+        enum: [pending, confirmed, shipped, delivered, cancelled]
+      - name: updated_at
+        type: timestamp
+        required: true

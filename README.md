@@ -1,192 +1,152 @@
 # HSL DataCore
 
-**Version:** `v0.1.1`  
-**Status:** Early Prototype (Contract → Code Generator)
+**Version:** `v0.2.0`
+**Status:** Active Development
 
-HSL DataCore is the core engine of the HappyStep Labs Data Platform Builder.  
-It reads a **data contract** written in YAML and automatically generates:
-
-- dbt model SQL (with `config(materialized=..., schema=...)`)
-- dbt `schema.yml` including tests derived from `quality_rules`
-- Airflow DAG boilerplate using contract metadata
-
-This marks the very first stage of a fully contract-driven data platform.
+HSL DataCore is a contract-driven data platform builder by HappyStep Labs.
+Write an [ODCS v3.1.0](https://bitol-io.github.io/open-data-contract-standard/v3.1.0/) data contract in YAML — DataCore validates it and generates your dbt models and Airflow DAGs automatically.
 
 ---
 
-## 🚀 Quick Start
+## Stack
 
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/yourusername/hsl-datacore.git
-cd hsl-datacore
-```
-
-### 2. Create & activate a virtual environment
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate       # macOS / Linux
-# OR
-.\.venv\Scripts\activate       # Windows
-```
-
-### 3. Install dependencies
-
-```bash
-pip install -r requirements.txt
-pip install -e .     # Install the hsl-datacore CLI in editable mode
-```
-
-### 4. Generate files from a contract
-
-```bash
-hsl-datacore examples/contracts/customers_orders.yml --output ./examples/generated_project
-```
-
-You will see:
-
-```
-✅ Generated project for 'customers_orders' in examples/generated_project
-```
-
-Inside `examples/generated_project/` you will find:
-
-```
-dbt/models/<layer>/*.sql
-dbt/models/<layer>/*_schema.yml
-airflow/dags/*.py
-```
+| Layer | Technology |
+|---|---|
+| Contract schema | [Open Data Contract Standard (ODCS) v3.1.0](https://bitol-io.github.io/open-data-contract-standard/v3.1.0/) |
+| Validation engine | [datacontract-cli](https://github.com/datacontract/datacontract-cli) (Python) |
+| Core / CLI | Python + Pydantic + Typer (`packages/core`) |
+| API | FastAPI + uvicorn (`packages/api`) |
+| UI | [Data Contract Editor](https://github.com/datacontract/datacontract-editor) (`packages/ui`) |
 
 ---
 
-## 📁 Repository Structure
+## Monorepo Layout
 
 ```
 hsl-datacore/
-├─ src/hsl_datacore/
-│  ├─ contracts/      # Contract models + loader (Pydantic)
-│  ├─ generators/     # dbt + Airflow code generators
-│  ├─ io/             # Filesystem project writer
-│  └─ cli/            # hsl-datacore CLI
-├─ examples/
-│  ├─ contracts/      # Example contract YAMLs
-│  └─ generated_project/
-├─ tests/             # Minimal pytest suite
-├─ README.md
-├─ pyproject.toml
-├─ requirements.txt
-└─ .gitignore
+├── packages/
+│   ├── core/               # ODCS loader, dbt + Airflow generators, CLI
+│   ├── api/                # FastAPI service wrapping core
+│   └── ui/                 # Data Contract Editor frontend
+├── README.md
+└── RUNBOOK.md
 ```
 
 ---
 
-## 🧩 Data Contract Specification (v0.1.1)
+## Quick Start
 
-Example: `examples/contracts/customers_orders.yml`  
-(**Updated with `dbt_schema` and `materialization`**)
+### Core CLI
+
+```bash
+cd packages/core
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e .
+
+# Generate dbt + Airflow files from a contract
+hsl-datacore generate examples/contracts/customers_orders.yml
+
+# Validate a contract only (requires Python 3.10+ and datacontract-cli)
+pip install 'datacontract-cli[all]'
+hsl-datacore generate examples/contracts/customers_orders.yml --validate-only
+```
+
+### API
+
+```bash
+cd packages/api
+pip install -e .
+uvicorn hsl_api.main:app --reload
+# → http://localhost:8000
+# → http://localhost:8000/docs  (Swagger UI)
+```
+
+### UI
+
+```bash
+# No install needed
+npx datacontract-editor
+# → http://localhost:3000
+```
+
+---
+
+## ODCS Contract Format
+
+Contracts follow [ODCS v3.1.0](https://bitol-io.github.io/open-data-contract-standard/v3.1.0/) with HSL-specific extensions under the `x_hsl` key.
 
 ```yaml
-dataset_name: customers_orders
-layer: staging
+apiVersion: 3.1.0
+kind: DataContract
+id: urn:datacontract:staging:customers_orders
+status: active
+name: customers_orders
+description: Customer order records from raw S3 CSV source
 owner: data_team
-
-# NEW in v0.1.1
-dbt_schema: analytics_staging
-materialization: view
-
-source:
-  type: s3_csv
-  path: s3://company-raw/customers/orders.csv
-  schedule: "0 3 * * *"
-
-schema:
-  - name: customer_id
-    type: string
-    nullable: false
-  - name: order_id
-    type: string
-    nullable: false
-  - name: order_date
-    type: date
-    nullable: false
-  - name: total_amount
-    type: decimal
-    nullable: true
-
-quality_rules:
-  - type: not_null
-    columns: [customer_id, order_id, order_date]
-  - type: unique
-    columns: [order_id]
-
 tags:
   - staging
   - finance
+
+# HSL-specific extensions
+x_hsl:
+  layer: staging
+  dbt_schema: analytics_staging
+  materialization: view
+  schedule: "0 3 * * *"
+
+servers:
+  source:
+    type: s3
+    location: s3://company-raw/customers/orders.csv
+
+schema:
+  - name: customers_orders
+    type: table
+    properties:
+      - name: customer_id
+        type: string
+        required: true         # → not_null dbt test
+      - name: order_id
+        type: string
+        required: true
+        quality:
+          - type: unique        # → unique dbt test
+      - name: status
+        type: string
+        required: true
+        enum: [pending, confirmed, shipped]   # → accepted_values dbt test
 ```
 
-### ✔ What DataCore does with this contract
+### ODCS → dbt test mapping
 
-- Adds `config(materialized=..., schema=...)` to dbt model  
-- Generates SQL selecting every column  
-- Converts `quality_rules` → dbt tests in `schema.yml`  
-- Generates a DAG named `{dataset_name}_ingestion`  
-- Uses `source.schedule` as Airflow DAG schedule  
+| ODCS property attribute | Generated dbt test |
+|---|---|
+| `required: true` | `not_null` |
+| `enum: [...]` | `accepted_values` |
+| `quality: [{type: unique}]` | `unique` |
 
 ---
 
-## 🧪 Tests
+## API Endpoints
 
-Run:
+```
+GET  /health
+POST /contracts/validate     → { valid: bool, errors: [str] }
+POST /generate               → { dataset_name, dbt_model_sql, dbt_schema_yaml, airflow_dag }
+```
+
+---
+
+## Running Tests
 
 ```bash
-pytest
+cd packages/core
+pytest tests/ -v
 ```
 
-Tests currently validate:
-
-- dbt SQL contains the expected columns  
-- dbt schema.yml includes tests derived from `quality_rules`  
-- Contracts load correctly via Pydantic  
-
 ---
 
-## 🧭 Roadmap (Short-Term)
+## License
 
-Before building the FastAPI backend, this core repo will continue to evolve:
-
-- Add richer Airflow DAG templates (`default_args`, retries, stub operators)
-- Add contract validation mode (`--validate-only`)
-- Add project layout generator (`dbt_project.yml`, macros/, tests/)
-- Add more source types (postgres, kinesis, local files)
-- Expand contract spec (`freshness_sla`, partitioning, db_schema, owners)
-- Add rich CLI output + colors (success, warnings, errors)
-
----
-
-## 🏗️ Roadmap (Future Repos)
-
-### **Next repo:** `hsl-datacore-api` (FastAPI backend)
-- Contract CRUD  
-- Generation orchestration  
-- GitHub PR automation  
-- Contract validation endpoint  
-
-### Future: `hsl-datacore-ui`
-- Visual contract builder  
-- Dataset catalog  
-- DAG + lineage preview  
-
----
-
-## 🤝 Contributing
-
-Issues, ideas, and contributions are welcome!
-
----
-
-## 📄 License
-
-MIT License  
+MIT License
 Made with ❤️ by **HappyStep Labs**

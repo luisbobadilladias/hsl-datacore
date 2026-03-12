@@ -8,7 +8,7 @@ from hsl_datacore.generators.dbt import (
 from hsl_datacore.generators.airflow import generate_airflow_dag
 
 def write_project_files(contract: Contract, base_path: Path) -> None:
-    dbt_models_path = base_path / "dbt" / "models" / contract.layer
+    dbt_models_path = base_path / "dbt" / "models" / contract.x_hsl.layer
     airflow_dags_path = base_path / "airflow" / "dags"
 
     dbt_models_path.mkdir(parents=True, exist_ok=True)

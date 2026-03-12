@@ -17,7 +17,15 @@ ENV/
 .DS_Store
 
 # Generated output
-examples/generated_project/
+packages/core/examples/generated_project/
+
+# Node
+packages/ui/node_modules/
+packages/ui/.next/
+
+# Pytest / build cache
+.pytest_cache/
+packages/*/.pytest_cache/
 
 # Virtual envs
 *.swp

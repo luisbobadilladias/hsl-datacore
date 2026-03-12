@@ -1,0 +1,83 @@
+from pathlib import Path
+
+import yaml
+
+from hsl_datacore.contracts.loader import load_contract
+from hsl_datacore.generators.dbt import generate_dbt_model_sql, generate_dbt_schema_yaml
+
+
+BASE_DIR = Path(__file__).resolve().parents[1]
+
+
+def _load(filename: str):
+    return load_contract(BASE_DIR / "examples" / "contracts" / filename)
+
+
+def test_sql_contains_columns():
+    contract = _load("customers_orders.yml")
+    sql = generate_dbt_model_sql(contract)
+    assert "SELECT" in sql
+    assert "customer_id" in sql
+    assert "order_id" in sql
+    assert "FROM" in sql
+    assert contract.dataset_name in sql
+
+
+def test_sql_config_uses_x_hsl_fields():
+    contract = _load("customers_orders.yml")
+    sql = generate_dbt_model_sql(contract)
+    assert "materialized='view'" in sql
+    assert "schema='analytics_staging'" in sql
+    assert "staging" in sql
+
+
+def test_schema_yaml_columns_present():
+    contract = _load("customers_orders.yml")
+    schema_yaml = generate_dbt_schema_yaml(contract)
+    assert "customer_id" in schema_yaml
+    assert "order_id" in schema_yaml
+
+
+def test_not_null_derived_from_required():
+    contract = _load("customers_orders.yml")
+    schema_yaml = generate_dbt_schema_yaml(contract)
+    assert "not_null" in schema_yaml
+
+
+def test_unique_derived_from_quality():
+    contract = _load("customers_orders.yml")
+    schema_yaml = generate_dbt_schema_yaml(contract)
+    assert "unique" in schema_yaml
+
+
+def test_products_generates_not_null_and_unique():
+    contract = _load("products.yml")
+    schema_yaml = generate_dbt_schema_yaml(contract)
+    assert "product_id" in schema_yaml
+    assert "not_null" in schema_yaml
+    assert "unique" in schema_yaml
+
+
+def test_accepted_values_renders_valid_yaml():
+    contract = _load("orders_status.yml")
+    schema_yaml = generate_dbt_schema_yaml(contract)
+
+    assert "accepted_values" in schema_yaml
+    assert "values" in schema_yaml
+    for v in ("pending", "confirmed", "shipped", "delivered", "cancelled"):
+        assert v in schema_yaml
+
+    parsed = yaml.safe_load(schema_yaml)
+    status_col = next(
+        c for c in parsed["models"][0]["columns"] if c["name"] == "status"
+    )
+    av_test = next(t for t in status_col["tests"] if isinstance(t, dict))
+    assert av_test["accepted_values"]["values"] == [
+        "pending", "confirmed", "shipped", "delivered", "cancelled"
+    ]
+
+
+def test_products_materialization_table():
+    contract = _load("products.yml")
+    sql = generate_dbt_model_sql(contract)
+    assert "materialized='table'" in sql

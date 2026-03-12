@@ -1,0 +1,40 @@
+apiVersion: 3.1.0
+kind: DataContract
+id: urn:datacontract:staging:products
+status: active
+name: products
+description: Product catalog from raw S3 CSV source
+owner: data_team
+tags:
+  - staging
+  - catalog
+
+x_hsl:
+  layer: staging
+  dbt_schema: analytics_staging
+  materialization: table
+  schedule: "0 4 * * *"
+
+servers:
+  source:
+    type: s3
+    location: s3://company-raw/catalog/products.csv
+
+schema:
+  - name: products
+    type: table
+    properties:
+      - name: product_id
+        type: string
+        required: true
+        quality:
+          - type: unique
+      - name: name
+        type: string
+        required: true
+      - name: category
+        type: string
+        required: false
+      - name: price
+        type: number
+        required: false
