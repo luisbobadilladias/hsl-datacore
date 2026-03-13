@@ -2,7 +2,7 @@
 
 **Version:** `v1.0.0` &nbsp;·&nbsp; **Status:** Active
 
-HSL DataCore is a contract-driven data platform builder by [HappyStep Labs](https://happysteplabs.com).
+HSL DataCore is a contract-driven data platform builder by [HappyStep Labs](https://happysteplabs.dev).
 
 Write an [ODCS v3.1.0](https://bitol-io.github.io/open-data-contract-standard/v3.1.0/) data contract in YAML — DataCore validates it and automatically generates your dbt models, schema tests, and Airflow DAGs.
 
