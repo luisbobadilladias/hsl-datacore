@@ -34,3 +34,6 @@ packages/*/.pytest_cache/
 # Build artifacts
 dist/
 build/
+
+# SQLite dev databases
+*.db
