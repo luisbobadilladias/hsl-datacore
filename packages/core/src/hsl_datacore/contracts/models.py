@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ODCSQuality(BaseModel):
@@ -18,15 +18,14 @@ class ODCSQuality(BaseModel):
 
 class ODCSProperty(BaseModel):
     """A column / field in an ODCS schema object."""
+    model_config = ConfigDict(extra="allow")
+
     name: str
     type: str
     description: str = ""
     required: bool = False
     enum: Optional[List[str]] = None        # → accepted_values dbt test
     quality: List[ODCSQuality] = []         # e.g. [{type: unique}] → unique dbt test
-
-    class Config:
-        extra = "allow"
 
 
 class ODCSObject(BaseModel):
@@ -39,11 +38,10 @@ class ODCSObject(BaseModel):
 
 class ODCSServer(BaseModel):
     """Infrastructure / source configuration."""
+    model_config = ConfigDict(extra="allow")  # allow non-standard fields
+
     type: str       # s3, postgres, kinesis, bigquery, …
     location: str   # path, connection string, stream ARN, …
-
-    class Config:
-        extra = "allow"     # allow non-standard fields
 
 
 class HSLExtensions(BaseModel):
@@ -62,6 +60,8 @@ class Contract(BaseModel):
     ODCS v3.1.0 data contract.
     Required: apiVersion, kind, id, status.
     """
+    model_config = ConfigDict(populate_by_name=True)
+
     apiVersion: str
     kind: Literal["DataContract"]
     id: str
@@ -73,9 +73,6 @@ class Contract(BaseModel):
     servers: Dict[str, ODCSServer] = {}
     schema_: List[ODCSObject] = Field(default=[], alias="schema")
     x_hsl: HSLExtensions = Field(default_factory=HSLExtensions)
-
-    class Config:
-        allow_population_by_field_name = True
 
     # ── convenience helpers used by generators ─────────────────────────
 
