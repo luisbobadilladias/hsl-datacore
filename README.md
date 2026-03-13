@@ -55,7 +55,7 @@ hsl-datacore/
 ```bash
 docker compose up
 # API  → http://localhost:8000
-# UI   → http://localhost:3000
+# UI   → http://localhost:4173
 ```
 
 ### Option B — Core CLI only

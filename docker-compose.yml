@@ -17,9 +17,9 @@ services:
       retries: 3
 
   ui:
-    image: datacontract/datacontract-editor
+    image: datacontract/editor
     ports:
-      - "3000:3000"
+      - "4173:4173"
     restart: unless-stopped
 
 volumes:
