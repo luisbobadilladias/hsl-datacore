@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from hsl_datacore.contracts.loader import load_contract
 from hsl_datacore.contracts.models import Contract, HSLExtensions, ODCSObject, ODCSServer
@@ -12,6 +13,8 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 def _load(filename: str) -> Contract:
     return load_contract(BASE_DIR / "examples" / "contracts" / filename)
 
+
+# ── core field parsing ────────────────────────────────────────────────────────
 
 def test_required_odcs_fields_present():
     c = _load("customers_orders.yml")
@@ -86,3 +89,80 @@ def test_owner_parsed():
 def test_products_materialization_is_table():
     c = _load("products.yml")
     assert c.x_hsl.materialization == "table"
+
+
+# ── new model fields ──────────────────────────────────────────────────────────
+
+def test_freshness_sla_hours_parsed():
+    c = _load("events_kinesis.yml")
+    assert c.x_hsl.freshness_sla_hours == 1
+
+
+def test_partition_by_parsed():
+    c = _load("events_kinesis.yml")
+    assert c.x_hsl.partition_by == "event_date"
+
+
+def test_owners_list_parsed():
+    c = _load("users_postgres.yml")
+    assert "data_team" in c.owners
+    assert "backend_team" in c.owners
+
+
+def test_freshness_sla_defaults_to_none():
+    c = _load("customers_orders.yml")
+    assert c.x_hsl.freshness_sla_hours is None
+
+
+def test_partition_by_defaults_to_none():
+    c = _load("customers_orders.yml")
+    assert c.x_hsl.partition_by is None
+
+
+def test_owners_defaults_to_empty():
+    c = _load("customers_orders.yml")
+    assert c.owners == []
+
+
+# ── Pydantic validation ───────────────────────────────────────────────────────
+
+def test_missing_api_version_raises():
+    with pytest.raises(ValidationError):
+        Contract(
+            kind="DataContract",
+            id="urn:x",
+            status="active",
+            name="test",
+        )
+
+
+def test_invalid_kind_raises():
+    with pytest.raises(ValidationError):
+        Contract(
+            apiVersion="3.1.0",
+            kind="NotAContract",
+            id="urn:x",
+            status="active",
+            name="test",
+        )
+
+
+def test_invalid_status_raises():
+    with pytest.raises(ValidationError):
+        Contract(
+            apiVersion="3.1.0",
+            kind="DataContract",
+            id="urn:x",
+            status="unknown_status",
+            name="test",
+        )
+
+
+def test_invalid_layer_raises():
+    with pytest.raises(ValidationError):
+        HSLExtensions(layer="warehouse")
+
+
+def test_invalid_materialization_raises():
+    with pytest.raises(ValidationError):
+        HSLExtensions(materialization="ephemeral")

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hsl-datacore-api"
-version = "0.1.0"
+version = "1.0.0"
 description = "FastAPI service wrapping HSL DataCore — contract validation and code generation."
 requires-python = ">=3.9"
 authors = [
@@ -15,7 +15,8 @@ dependencies = [
   "uvicorn[standard]>=0.29.0",
   "python-multipart>=0.0.9",
   "sqlmodel>=0.0.16",
-  "hsl-datacore>=0.2.0",
+  "hsl-datacore>=1.0.0",
+  "PyGithub>=2.1.1",
 ]
 
 [project.optional-dependencies]

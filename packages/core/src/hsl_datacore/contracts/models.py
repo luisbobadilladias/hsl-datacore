@@ -53,6 +53,10 @@ class HSLExtensions(BaseModel):
     dbt_schema: str = "analytics"
     materialization: Literal["view", "table", "incremental"] = "view"
     schedule: str = "@daily"
+    # Freshness SLA: raise alert if data is older than this many hours
+    freshness_sla_hours: Optional[int] = None
+    # Partitioning: column name to partition dbt incremental models by
+    partition_by: Optional[str] = None
 
 
 class Contract(BaseModel):
@@ -69,6 +73,7 @@ class Contract(BaseModel):
     name: str
     description: str = ""
     owner: str = ""
+    owners: List[str] = []   # additional owners beyond the primary owner field
     tags: List[str] = []
     servers: Dict[str, ODCSServer] = {}
     schema_: List[ODCSObject] = Field(default=[], alias="schema")

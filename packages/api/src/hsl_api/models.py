@@ -32,3 +32,16 @@ class GeneratedArtifacts(SQLModel):
     dbt_model_sql: str
     dbt_schema_yaml: str
     airflow_dag: str
+
+
+class PRRequest(SQLModel):
+    repo: str                          # "owner/repo"
+    base_branch: str = "main"
+    pr_title: Optional[str] = None     # auto-generated if omitted
+    pr_body: Optional[str] = None
+
+
+class PRResponse(SQLModel):
+    pr_url: str
+    branch: str
+    files_committed: list[str]

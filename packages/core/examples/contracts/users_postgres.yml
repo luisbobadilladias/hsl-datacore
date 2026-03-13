@@ -1,0 +1,54 @@
+apiVersion: 3.1.0
+kind: DataContract
+id: urn:datacontract:staging:users_postgres
+status: active
+name: users_postgres
+description: User records extracted from production Postgres database
+owner: data_team
+owners:
+  - data_team
+  - backend_team
+tags:
+  - staging
+  - users
+  - pii
+
+x_hsl:
+  layer: staging
+  dbt_schema: analytics_staging
+  materialization: table
+  schedule: "0 2 * * *"
+  freshness_sla_hours: 24
+
+servers:
+  source:
+    type: postgres
+    location: postgresql://prod-db.internal:5432/app
+
+schema:
+  - name: users_postgres
+    type: table
+    properties:
+      - name: user_id
+        type: string
+        required: true
+        quality:
+          - type: unique
+      - name: email
+        type: string
+        required: true
+        quality:
+          - type: unique
+      - name: full_name
+        type: string
+        required: true
+      - name: account_status
+        type: string
+        required: true
+        enum: [active, inactive, suspended, deleted]
+      - name: created_at
+        type: timestamp
+        required: true
+      - name: updated_at
+        type: timestamp
+        required: true

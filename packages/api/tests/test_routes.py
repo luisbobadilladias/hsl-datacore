@@ -146,3 +146,65 @@ def test_upsert_contract(client: TestClient):
     _upload(client, CUSTOMERS_ORDERS_YML)  # second upload → upsert
     r = client.get("/contracts")
     assert len(r.json()) == 1             # still only one record
+
+
+# ── GitHub PR automation ──────────────────────────────────────────────────────
+
+def test_pr_requires_github_token(client: TestClient, monkeypatch):
+    """Returns 501 when GITHUB_TOKEN is not set."""
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    _upload(client, CUSTOMERS_ORDERS_YML)
+    r = client.post(
+        "/contracts/urn:datacontract:staging:customers_orders/pr",
+        json={"repo": "owner/repo"},
+    )
+    assert r.status_code == 501
+    assert "GITHUB_TOKEN" in r.json()["detail"]
+
+
+def test_pr_contract_not_found(client: TestClient, monkeypatch):
+    """Returns 404 when the contract ID does not exist."""
+    monkeypatch.setenv("GITHUB_TOKEN", "fake-token")
+    r = client.post(
+        "/contracts/urn:datacontract:nope/pr",
+        json={"repo": "owner/repo"},
+    )
+    assert r.status_code == 404
+
+
+def test_pr_opens_pull_request(client: TestClient, monkeypatch):
+    """Happy path — mocks PyGitHub and verifies the response shape."""
+    from unittest.mock import MagicMock, patch
+
+    monkeypatch.setenv("GITHUB_TOKEN", "fake-token")
+    _upload(client, CUSTOMERS_ORDERS_YML)
+
+    mock_pr = MagicMock()
+    mock_pr.html_url = "https://github.com/owner/repo/pull/1"
+
+    from github import GithubException
+
+    not_found = GithubException(404, {"message": "Not Found"}, None)
+
+    mock_repo = MagicMock()
+    mock_repo.get_branch.return_value.commit.sha = "abc123"
+    mock_repo.create_git_ref.return_value = None
+    mock_repo.get_contents.side_effect = not_found  # files don't exist yet
+    mock_repo.create_file.return_value = None
+    mock_repo.create_pull.return_value = mock_pr
+
+    mock_gh = MagicMock()
+    mock_gh.get_repo.return_value = mock_repo
+
+    with patch("github.Github", return_value=mock_gh), \
+         patch("github.Auth"):
+        r = client.post(
+            "/contracts/urn:datacontract:staging:customers_orders/pr",
+            json={"repo": "owner/repo", "base_branch": "main"},
+        )
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["pr_url"] == "https://github.com/owner/repo/pull/1"
+    assert body["branch"] == "data-contract/customers_orders"
+    assert len(body["files_committed"]) == 3
