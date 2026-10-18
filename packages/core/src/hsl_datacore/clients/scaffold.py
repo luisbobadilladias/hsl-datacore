@@ -15,7 +15,7 @@ from hsl_datacore.clients.config import CLIENT_API_VERSION, CLIENT_FILE
 
 # Where client repos install the platform from. Forks override it with
 # --platform-source or the HSL_DATACORE_SOURCE environment variable.
-DEFAULT_PLATFORM_SOURCE = "git+ssh://git@github.com/luisbobadilladias/hsl-datacore.git"
+DEFAULT_PLATFORM_SOURCE = "git+https://github.com/luisbobadilladias/hsl-datacore.git"
 PLATFORM_SOURCE_ENV = "HSL_DATACORE_SOURCE"
 
 

@@ -2,6 +2,11 @@
 
 All notable changes to hsl-datacore. Versions follow [semver](https://semver.org/); client repos pin a tag (`vX.Y.Z`) in `requirements.txt`.
 
+## Unreleased
+
+### Fixed
+- `new-client` pins the platform over HTTPS by default (works with the git credential helper); SSH users can pass `--platform-source` or use a git `insteadOf` rule.
+
 ## 2.0.0 — 2026-10-18
 
 ### Breaking
