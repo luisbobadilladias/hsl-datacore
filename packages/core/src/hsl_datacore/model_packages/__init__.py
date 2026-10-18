@@ -9,6 +9,7 @@ entry-point group:
     inputs/<input>.yml ODCS contract of each input: the columns the package expects
     models/*.sql       dbt models; they read inputs as ref('<package>__<input>')
     outputs/*.yml      ODCS contracts of the models (docs, tests, personal data)
+    dashboards/*.yml   BI dashboard specs on the package's serving views (see serving/)
 
 A client enables a package in client.yml and maps each input to a raw source table,
 renaming columns or computing them with SQL where its ERP differs:
@@ -37,6 +38,7 @@ from hsl_datacore.clients.config import ClientConfig, PackageInput
 from hsl_datacore.contracts.loader import load_contract
 from hsl_datacore.contracts.models import Contract, ODCSProperty
 from hsl_datacore.registry import MODEL_PACKAGES_GROUP, discover_plugins, plugin_class
+from hsl_datacore.serving import DashboardSpec, load_dashboards
 
 
 @dataclass
@@ -60,6 +62,7 @@ class ModelPackage:
     inputs: dict[str, PackageInputSpec]
     models: dict[str, str]                       # model name → SQL
     outputs: list[Contract] = field(default_factory=list)
+    dashboards: dict[str, DashboardSpec] = field(default_factory=dict)  # "<package>.<name>" → spec
 
     def input_model(self, input_name: str) -> str:
         """dbt model name of an input, as the package's SQL refs it."""
@@ -100,6 +103,7 @@ def load_package(name: str) -> ModelPackage:
         inputs=inputs,
         models={p.stem: p.read_text() for p in sorted((root / "models").glob("*.sql"))},
         outputs=[load_contract(p) for p in sorted((root / "outputs").glob("*.yml"))],
+        dashboards=load_dashboards(root / "dashboards", meta["name"]),
     )
 
 

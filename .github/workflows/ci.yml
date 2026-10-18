@@ -114,3 +114,79 @@ jobs:
           if .venv/bin/hsl-datacore run "$RUNNER_TEMP/acme"; then exit 1; fi
           test "$(psql -h localhost -U hsl -d acme -tAc "select count(*) from hsl_meta.run_log where step = 'ingest planillas' and status = 'failed'")" = 1
           curl -s localhost:8025/api/v1/messages | jq -e '.total == 3 and (.messages[0].Subject | contains("FAILED"))'
+
+  # The `small` deployment bundle for real: `hsl-datacore bundle` → docker compose (Postgres, Metabase,
+  # runner, backup) → a run inside the runner container → dashboards checked through Metabase's API.
+  bundle-compose:
+    runs-on: ubuntu-latest
+    env:
+      # what `doppler run` injects on a VM; throwaway values, different on every run
+      POSTGRES_PASSWORD: pg-${{ github.run_id }}-${{ github.run_attempt }}
+      METABASE_DB_PASSWORD: mb-${{ github.run_id }}-${{ github.run_attempt }}
+      BI_READER_PASSWORD: rd-${{ github.run_id }}-${{ github.run_attempt }}
+      METABASE_ADMIN_PASSWORD: Admin-${{ github.run_id }}-${{ github.run_attempt }}
+      BACKUP_DIR: ${{ runner.temp }}/backups
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - run: uv venv && uv pip install -e 'packages/core[ingest]' build
+      - name: Connection URLs
+        run: |
+          echo "WAREHOUSE_DSN=postgresql://hsl:${POSTGRES_PASSWORD}@postgres:5432/warehouse" >> "$GITHUB_ENV"
+          echo "BI_READER_DSN=postgresql://bi_reader:${BI_READER_PASSWORD}@postgres:5432/warehouse" >> "$GITHUB_ENV"
+      - name: Client repo with a files source, generic_erp_sales and Metabase
+        run: |
+          acme="$RUNNER_TEMP/acme"
+          .venv/bin/hsl-datacore new-client "$acme" --name "ACME S.A."
+          sed -i 's/provider: doppler/provider: env/' "$acme/client.yml"
+          mkdir "$acme/data"
+          cp .github/scripts/erp_ventas_detalle.csv "$acme/data/ventas_detalle.csv"
+          cp .github/scripts/erp_clientes.csv "$acme/data/clientes.csv"
+          .venv/bin/hsl-datacore add-source "$acme" files --name erp \
+            -o 'files={ventas_detalle: data/ventas_detalle.csv, clientes: data/clientes.csv}'
+          cat .github/scripts/erp_packages.yml >> "$acme/client.yml"
+          printf 'schedule: "0 6 * * *"\nbi:\n  adminEmail: ci@example.com\n' >> "$acme/client.yml"
+          .venv/bin/hsl-datacore validate "$acme" --check-secrets
+          # the image installs this commit instead of the pinned release
+          .venv/bin/python -m build --wheel --outdir "$acme/wheels" packages/core
+          echo "hsl-datacore[ingest,dbt] @ file:///client/wheels/$(ls "$acme/wheels")" > "$acme/requirements.txt"
+          .venv/bin/hsl-datacore bundle "$acme"
+      - name: docker compose up
+        working-directory: ${{ runner.temp }}/acme/deploy
+        run: |
+          mkdir -p "$BACKUP_DIR"
+          docker compose up -d --build --wait --wait-timeout 600
+          docker compose ps
+      - name: hsl-datacore run in the runner container
+        working-directory: ${{ runner.temp }}/acme/deploy
+        run: docker compose exec -T runner hsl-datacore run /client
+      - name: Check data, dashboards and backups
+        working-directory: ${{ runner.temp }}/acme/deploy
+        run: |
+          q() { docker compose exec -T postgres psql -U hsl -d warehouse -tAc "$1"; }
+          test "$(q "select revenue::int from serving.sales_monthly where order_month = '2026-10-01'")" = 195000
+          test "$(q "select count(*) from hsl_meta.run_log where step = 'bi dashboards' and status = 'success'")" = 1
+          # Metabase: both dashboards exist and a card returns the warehouse's number (as bi_reader)
+          sid=$(jq -n --arg p "$METABASE_ADMIN_PASSWORD" '{username: "ci@example.com", password: $p}' \
+                | curl -fsS -H 'Content-Type: application/json' -d @- localhost:3000/api/session | jq -r .id)
+          mb() { curl -fsS -H "X-Metabase-Session: $sid" -H 'Content-Type: application/json' "$@"; }
+          coll=$(mb localhost:3000/api/collection | jq '[.[] | select(.name == "hsl-datacore")][0].id')
+          mb "localhost:3000/api/collection/$coll/items?models=dashboard" | jq -e '.data | length == 2'
+          card=$(mb "localhost:3000/api/collection/$coll/items?models=card" \
+                 | jq '[.data[] | select(.description | contains("executive.revenue_month"))][0].id')
+          mb -X POST "localhost:3000/api/card/$card/query" | jq -e '(.data.rows[0][0] | floor) == 195000'
+          # backups: one dump per database, logged
+          docker compose exec -T backup bash /scripts/backup.sh now
+          ls -l "$BACKUP_DIR"
+          ls "$BACKUP_DIR"/warehouse-*.dump "$BACKUP_DIR"/metabase-*.dump
+          test "$(q "select count(*) from hsl_meta.backup_log where status = 'success'")" = 1
+          # the read-only role can't write
+          if docker compose exec -T -e PGPASSWORD="$BI_READER_PASSWORD" postgres \
+               psql -h localhost -U bi_reader -d warehouse -c 'create table serving.x (i int)'; then exit 1; fi
+          if grep -rF -e "$POSTGRES_PASSWORD" -e "$METABASE_ADMIN_PASSWORD" "$RUNNER_TEMP/acme"; then exit 1; fi
+      - name: Logs
+        if: failure()
+        working-directory: ${{ runner.temp }}/acme/deploy
+        run: docker compose logs --tail 200

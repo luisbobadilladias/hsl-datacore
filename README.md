@@ -114,6 +114,18 @@ notifications:
 
 Needs the `dbt` extra (`pip install 'hsl-datacore[ingest,dbt]'`). Working files go to `<client>/.hsl/` (gitignored).
 
+### Dashboards and deployment (`small` profile)
+
+```yaml
+schedule: "0 5 * * *"              # when the VM runs `hsl-datacore run` (client timezone)
+bi:
+  adminEmail: luis@example.com     # Metabase admin; password in the metabase_admin_password secret
+  domain: bi.cliente.com.py        # optional: HTTPS through Caddy
+  # dashboards: [generic_erp_sales.executive, platform.health]   # default: all available
+```
+
+`hsl-datacore bi <client>` (and every `run`) creates or updates the Metabase dashboards of the enabled packages, querying as the read-only `bi_reader_dsn`. `hsl-datacore bundle <client> [--ssh-key ~/.ssh/id_ed25519.pub]` writes `deploy/` — Docker Compose (Postgres, Metabase, scheduled runner, nightly backups, optional Caddy), cloud-init for a VM from any provider, and a README with the Doppler secrets and setup steps. Commit it; regenerate after changing `client.yml`.
+
 ### Model packages
 
 Ready-made analytics a client enables in `client.yml`, mapping each input to one of its raw tables. `hsl-datacore package generic_erp_sales` shows the inputs and their columns.

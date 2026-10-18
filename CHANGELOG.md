@@ -5,6 +5,9 @@ All notable changes to hsl-datacore. Versions follow [semver](https://semver.org
 ## Unreleased
 
 ### Added
+- `small` deployment bundle: `bundle` command writes `deploy/` into a client repo — Docker Compose with Postgres, Metabase (Postgres app DB), a runner image running `hsl-datacore run` on `schedule` with supercronic, nightly `pg_dump` backups (`hsl_meta.backup_log`), optional Caddy HTTPS (`bi.domain`); a read-only `bi_reader` role; `up.sh` (secrets via `doppler run`); provider-agnostic cloud-init; a README listing the Doppler secrets.
+- Serving plugins (`hsl_datacore.serving`) and `metabase`: dashboards from YAML specs created or updated through Metabase's API; `bi` command and a `bi dashboards` step in `run`; `client.yml` `bi:` and `schedule:`.
+- Dashboards: `generic_erp_sales.executive` (ventas del mes, crecimiento, ticket promedio, clientes, tendencias, top clientes/productos) and `platform.health` (run log).
 - `run` command: validate → ingest → generate → `dbt build` → run log (`hsl_meta.run_log`) → notifications; exit 1 on any failed step; one run per client at a time.
 - Notifier plugins (`hsl_datacore.notifiers`) and `email` over SMTP; `client.yml` `notifications:` with `when: failure | always`.
 - `dbt` extra; new client repos pin `hsl-datacore[ingest,dbt]` and ignore `.hsl/`.

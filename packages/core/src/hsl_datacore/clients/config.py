@@ -48,6 +48,8 @@ def _name(value: str | None) -> str | None:
     return value
 
 
+DEFAULT_RUN_SCHEDULE = "0 5 * * *"
+
 # warehouse used by each deployment profile unless the client overrides it
 PROFILE_WAREHOUSE = {"small": "postgres", "managed": "bigquery"}
 
@@ -117,6 +119,36 @@ class NotificationConfig(BaseModel):
         return _name(value)
 
 
+class BIConfig(_ConfigModel):
+    """
+    The client's BI tool. `hsl-datacore bi` (and every `run`) creates its dashboards
+    from the enabled packages' dashboard specs.
+
+        bi:
+          adminEmail: luis@example.com
+          domain: bi.cliente.com.py      # optional: HTTPS via Caddy in the small bundle
+    """
+    type: str = "metabase"
+    url: str = "http://metabase:3000"           # where hsl-datacore reaches the BI tool (the bundle's service)
+    admin_email: str
+    admin_secret: str = "metabase_admin_password"
+    reader_secret: str = "bi_reader_dsn"        # read-only warehouse connection the BI tool queries with
+    domain: str | None = None
+    dashboards: list[str] | None = None          # "<package>.<dashboard>"; default: all of the enabled packages
+
+    @field_validator("admin_secret", "reader_secret")
+    @classmethod
+    def _valid_secret(cls, value: str) -> str:
+        return _name(value)
+
+    @field_validator("admin_email")
+    @classmethod
+    def _email(cls, value: str) -> str:
+        if "@" not in value:
+            raise ValueError("must be an e-mail address")
+        return value
+
+
 class PackageInput(_ConfigModel):
     """
     Where a model package input comes from: a raw source table, plus how its columns map
@@ -172,6 +204,8 @@ class ClientConfig(_ConfigModel):
     sources: list[SourceConfig] = []
     packages: list[PackageConfig] = []
     notifications: list[NotificationConfig] = []
+    bi: BIConfig | None = None
+    schedule: str | None = None  # when the scheduler runs `hsl-datacore run` (cron, client timezone)
 
     @field_validator("id")
     @classmethod
@@ -192,10 +226,16 @@ class ClientConfig(_ConfigModel):
         return self.warehouse.type or PROFILE_WAREHOUSE[self.profile]
 
     @property
+    def run_schedule(self) -> str:
+        return self.schedule or self.defaults.schedule or DEFAULT_RUN_SCHEDULE
+
+    @property
     def secret_names(self) -> list[str]:
         """Every secret this config references, in order, without duplicates."""
         names = [self.warehouse.secret] + [s.secret for s in self.sources if s.secret]
         names += [n.secret for n in self.notifications if n.secret]
+        if self.bi:
+            names += [self.bi.admin_secret, self.bi.reader_secret]
         return list(dict.fromkeys(names))
 
 

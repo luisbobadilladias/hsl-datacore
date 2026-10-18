@@ -1,0 +1,76 @@
+# Executive sales dashboard on generic_erp_sales' serving views. Card SQL only reads serving.*.
+name: Ventas — resumen ejecutivo
+description: Ventas, ticket promedio, crecimiento mensual, mejores clientes y productos.
+cards:
+  - key: revenue_month
+    name: Ventas del último mes
+    display: scalar
+    sql: select revenue as ventas from serving.sales_monthly order by order_month desc limit 1
+    position: {row: 0, col: 0, width: 6, height: 3}
+  - key: growth_month
+    name: Crecimiento vs mes anterior
+    display: scalar
+    sql: select revenue_growth_mom as crecimiento from serving.sales_monthly order by order_month desc limit 1
+    position: {row: 0, col: 6, width: 6, height: 3}
+    visualization:
+      column_settings: {'["name","crecimiento"]': {number_style: percent}}
+  - key: avg_ticket
+    name: Ticket promedio del último mes
+    display: scalar
+    sql: select avg_ticket as ticket_promedio from serving.sales_monthly order by order_month desc limit 1
+    position: {row: 0, col: 12, width: 6, height: 3}
+  - key: customers_month
+    name: Clientes activos del último mes
+    display: scalar
+    sql: select customers as clientes from serving.sales_monthly order by order_month desc limit 1
+    position: {row: 0, col: 18, width: 6, height: 3}
+  - key: daily_sales
+    name: Ventas diarias (últimos 90 días con ventas)
+    display: line
+    sql: |
+      select order_date as fecha, revenue as ventas
+      from (select * from serving.sales_daily order by order_date desc limit 90) as recent
+      order by order_date
+    position: {row: 3, col: 0, width: 24, height: 6}
+    visualization:
+      graph.dimensions: [fecha]
+      graph.metrics: [ventas]
+  - key: monthly_sales
+    name: Ventas mensuales
+    display: bar
+    sql: |
+      select order_month as mes, revenue as ventas
+      from serving.sales_monthly
+      order by order_month
+    position: {row: 9, col: 0, width: 24, height: 6}
+    visualization:
+      graph.dimensions: [mes]
+      graph.metrics: [ventas]
+  - key: top_customers
+    name: Mejores clientes (últimos 3 meses)
+    display: row
+    sql: |
+      select coalesce(customer_name, customer_id, 'Sin cliente') as cliente, sum(revenue) as ventas
+      from serving.sales_by_customer
+      where order_month in (select order_month from serving.sales_monthly order by order_month desc limit 3)
+      group by coalesce(customer_name, customer_id, 'Sin cliente')
+      order by ventas desc
+      limit 10
+    position: {row: 15, col: 0, width: 12, height: 8}
+    visualization:
+      graph.dimensions: [cliente]
+      graph.metrics: [ventas]
+  - key: top_products
+    name: Productos más vendidos (últimos 3 meses)
+    display: row
+    sql: |
+      select coalesce(product_name, product_id, 'Sin producto') as producto, sum(revenue) as ventas
+      from serving.sales_by_product
+      where order_month in (select order_month from serving.sales_monthly order by order_month desc limit 3)
+      group by coalesce(product_name, product_id, 'Sin producto')
+      order by ventas desc
+      limit 10
+    position: {row: 15, col: 12, width: 12, height: 8}
+    visualization:
+      graph.dimensions: [producto]
+      graph.metrics: [ventas]

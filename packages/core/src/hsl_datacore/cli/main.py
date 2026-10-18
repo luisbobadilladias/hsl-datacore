@@ -555,3 +555,63 @@ def run(
         console.print(f"[bold red]✗[/] Run {result.run_id} failed")
         raise typer.Exit(code=1)
     console.print(f"[bold green]✓[/] Run {result.run_id} succeeded")
+
+
+# ── BI ───────────────────────────────────────────────────────────────────────
+
+@app.command("bi")
+def bi(client_path: str = typer.Argument(".", help="Client directory")):
+    """
+    Create or update the client's BI dashboards (Metabase) from the enabled packages' specs.
+    Idempotent; `run` does this too.
+    """
+    from hsl_datacore.serving import ServingError, client_dashboards, serving_for
+
+    _, client = _client_dir(client_path)
+    if client.bi is None:
+        err_console.print(f"[bold red]Error:[/] no `bi` section in {CLIENT_FILE}")
+        raise typer.Exit(code=1)
+    try:
+        dashboards = client_dashboards(client)
+        counts = serving_for(client, secrets_for(client)).provision(dashboards)
+    except (ServingError, SecretError, ValueError) as e:
+        err_console.print(f"[bold red]Error:[/] {escape(str(e))}")
+        raise typer.Exit(code=1) from None
+    names = ", ".join(escape(d.name) for d in dashboards)
+    summary = ", ".join(f"{n} {k}" for k, n in counts.items() if n)
+    console.print(f"[bold green]✓[/] {names} ({summary}) at {escape(client.bi.url)}")
+
+
+# ── deployment ───────────────────────────────────────────────────────────────
+
+@app.command("bundle")
+def bundle(
+    client_path: str = typer.Argument(".", help="Client directory"),
+    ssh_key: list[Path] = typer.Option(
+        [], "--ssh-key", help="SSH public key file(s) for the VM's `hsl` user in cloud-init.yml (repeatable)"
+    ),
+    dry_run: bool = typer.Option(False, "--dry-run", help="List the files without writing them"),
+):
+    """
+    Write deploy/ for the `small` profile: Docker Compose (Postgres, Metabase, scheduled runner,
+    backups, optional Caddy), cloud-init for the VM and a README. Commit the result.
+    """
+    from hsl_datacore.bundle import DEPLOY_DIR, BundleError, build_bundle
+
+    client_dir, client = _client_dir(client_path)
+    try:
+        keys = [k.read_text() for k in ssh_key]
+        artifacts = build_bundle(client, keys)
+    except (BundleError, OSError) as e:
+        err_console.print(f"[bold red]Error:[/] {escape(str(e))}")
+        raise typer.Exit(code=1) from None
+
+    if dry_run:
+        for a in artifacts:
+            console.print(str(client_dir / a.path))
+        return
+    for f in write_artifacts(artifacts, client_dir):
+        if f.path.suffix == ".sh":
+            f.path.chmod(0o755)
+    console.print(f"[bold green]✓[/] Wrote {len(artifacts)} files to {escape(str(client_dir / DEPLOY_DIR))}")
+    console.print(f"Next: follow {escape(str(client_dir / DEPLOY_DIR / 'README.md'))}")

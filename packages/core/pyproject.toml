@@ -61,6 +61,9 @@ google_sheets = "hsl_datacore.sources.google_sheets:GoogleSheetsSource"
 [project.entry-points."hsl_datacore.notifiers"]
 email = "hsl_datacore.notifiers.smtp:EmailNotifier"
 
+[project.entry-points."hsl_datacore.serving"]
+metabase = "hsl_datacore.serving.metabase:MetabaseServing"
+
 # model packages are modules whose directory holds package.yml, inputs/, models/, outputs/
 [project.entry-points."hsl_datacore.model_packages"]
 generic_erp_sales = "hsl_datacore.model_packages.generic_erp_sales"
@@ -78,6 +81,8 @@ hsl_datacore = [
   "model_packages/*/inputs/*.yml",
   "model_packages/*/outputs/*.yml",
   "model_packages/*/models/*.sql",
+  "model_packages/*/dashboards/*.yml",
+  "serving/dashboards/*.yml",
 ]
 
 [tool.pytest.ini_options]

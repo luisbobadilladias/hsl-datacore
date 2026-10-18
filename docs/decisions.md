@@ -29,6 +29,10 @@
 | 2026-10-18 | Notifications by e-mail over plain SMTP (URL in a secret) | Works with any provider (Workspace, 365, relays, the hosting provider), no extra dependency or vendor account |
 | 2026-10-18 | `run` regenerates the dbt project from config on every run and calls dbt as a subprocess | The project can never drift from `client.yml`/contracts; dbt's own CLI and logs stay usable for debugging |
 | 2026-10-18 | A failing source doesn't stop the run; dbt builds on the last good load and the run is reported failed | Dashboards stay as fresh as possible; the failure is still visible and alerted |
+| 2026-10-18 | `small` VMs are bootstrapped with plain cloud-init (Ubuntu/Debian) and run everything in Docker Compose | Works with any provider that offers cloud-init user data, including local Paraguayan ones; no provider APIs or Terraform |
+| 2026-10-18 | Metabase dashboards are created from YAML specs via its REST API; managed items are found by a marker in their description | Serialization is a paid feature; specs are native SQL on `serving` views, so they are the same for every client |
+| 2026-10-18 | Metabase queries the warehouse as a read-only `bi_reader` role limited to `serving` and `hsl_meta` | Dashboards can't see raw/personal data beyond what the serving views expose, and can't write |
+| 2026-10-18 | Secrets reach the VM only through `doppler run` with a per-client service token | Nothing secret in the client repo, the images or compose files |
 | 2026-10-18 | Personal data is never auto-classified: drafts only add review hints | A false "not personal" is worse than none; the Ley 7593 inventory must reflect a human decision |
 
 ## Open

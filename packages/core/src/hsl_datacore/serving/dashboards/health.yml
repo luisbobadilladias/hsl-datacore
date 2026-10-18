@@ -1,0 +1,37 @@
+# Platform health: what `hsl-datacore run` logged (hsl_meta.run_log). Shipped with the platform.
+name: Plataforma — estado de las cargas
+description: Últimas ejecuciones de hsl-datacore run, por paso.
+cards:
+  - key: last_runs
+    name: Últimas ejecuciones
+    display: table
+    sql: |
+      select run_id, status, started_at, finished_at
+      from hsl_meta.run_log
+      where step = 'run'
+      order by started_at desc
+      limit 30
+    position: {row: 0, col: 0, width: 12, height: 8}
+  - key: failed_steps
+    name: Pasos con error (últimos 30)
+    display: table
+    sql: |
+      select started_at, step, detail
+      from hsl_meta.run_log
+      where status = 'failed' and step <> 'run'
+      order by started_at desc
+      limit 30
+    position: {row: 0, col: 12, width: 12, height: 8}
+  - key: rows_loaded
+    name: Filas cargadas por fuente
+    display: bar
+    sql: |
+      select step, sum(rows) as filas
+      from hsl_meta.run_log
+      where step like 'ingest %' and status = 'success'
+      group by step
+      order by step
+    position: {row: 8, col: 0, width: 24, height: 6}
+    visualization:
+      graph.dimensions: [step]
+      graph.metrics: [filas]

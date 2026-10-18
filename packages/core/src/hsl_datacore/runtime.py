@@ -4,7 +4,7 @@
 any scheduler (cron, GitHub Actions, Dagster, Airflow) to call:
 
     validate → ingest each source → generate the dbt project → dbt build (models + tests)
-    → run log (warehouse table hsl_meta.run_log) → notifications
+    → BI dashboards (if `bi` is configured) → run log (warehouse table hsl_meta.run_log) → notifications
 
 A failed source doesn't stop the run: dbt still builds on the last good load and
 the run is reported as failed. Invalid config stops it before anything is loaded.
@@ -33,6 +33,7 @@ from hsl_datacore.io.filesystem import write_artifacts
 from hsl_datacore.notifiers import NotifyError, notifier_for
 from hsl_datacore.registry import build_artifacts, build_client_artifacts
 from hsl_datacore.secrets import SecretError, SecretsProvider, secrets_for
+from hsl_datacore.serving import client_dashboards, serving_for
 from hsl_datacore.sources import SourceError, quiet_dlt
 from hsl_datacore.warehouses import warehouse_for
 
@@ -312,6 +313,11 @@ def run_client(
                     step.status = FAILED
         else:
             result.steps.append(StepResult("dbt build"))
+
+        if client.bi:
+            with _step(result, "bi dashboards") as step:
+                counts = serving_for(client, secrets).provision(client_dashboards(client))
+                step.detail = ", ".join(f"{n} {k}" for k, n in counts.items() if n)
 
         result.finished_at = _now()
         with _step(result, "run log"):

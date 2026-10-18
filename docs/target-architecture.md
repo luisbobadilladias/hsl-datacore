@@ -179,7 +179,7 @@ Model packages may only use dbt cross-database macros (`dbt.dateadd`, `dbt.type_
 
 ## Serving
 
-Each model package exposes a `serving` schema of tool-neutral SQL views and metrics. BI dashboards are thin, per-tool specs on top of those views. Metabase dashboards are created through its API from a JSON spec (dashboard serialization is a paid Metabase feature).
+Each model package exposes a `serving` schema of tool-neutral SQL views and metrics. BI dashboards are thin, per-tool specs on top of those views. Metabase dashboards are created through its API from YAML specs (dashboard serialization is a paid Metabase feature): `dashboards/*.yml` in a model package, plus the platform's run-health dashboard on `hsl_meta.run_log`. Every card is native SQL on `serving` (or `hsl_meta`) views, run as a read-only `bi_reader` role. Provisioning is idempotent (a `[managed by hsl-datacore: <key>]` marker finds cards and dashboards again) and runs as a step of `run` and as `hsl-datacore bi`.
 
 ## Deployment profiles
 
@@ -193,7 +193,7 @@ A profile is a set of defaults plus an infrastructure template. Contracts and mo
 | Warehouse | Postgres | BigQuery |
 | BI | Metabase OSS | Metabase or Superset |
 | Scheduling | supercronic in the runner container, or GitHub Actions | Dagster or Airflow |
-| Packaging | Docker Compose + cloud-init/Ansible bootstrap; no cloud-provider APIs | TBD |
+| Packaging | Docker Compose + cloud-init bootstrap (`hsl-datacore bundle`); no cloud-provider APIs | TBD |
 | Backups | `pg_dump` to provider storage | Warehouse-native |
 
 Metabase needs ~1.5 GB RAM, so `small` assumes a 4 GB VM.
@@ -210,5 +210,7 @@ Every `hsl-datacore run` appends one row per step, plus one for the whole run, t
 | `hsl-datacore add-source <client> <type> --name …` | Adds a source to `client.yml` and drafts a contract per table *(done)*; `discover <client> <source>` re-drafts new tables |
 | `hsl-datacore ingest <client>` | Loads sources into `raw_<source>` with dlt *(done)*; becomes the first step of `run` |
 | `hsl-datacore validate <client>` | Config, contracts, cross-contract checks *(done)*; package input mappings, secret references later |
-| `hsl-datacore run <client>` | Validate → ingest → generate → `dbt build` (models + tests) → run log → notifications *(done)*; metric alerts later |
+| `hsl-datacore run <client>` | Validate → ingest → generate → `dbt build` (models + tests) → BI dashboards → run log → notifications *(done)*; metric alerts later |
+| `hsl-datacore bi <client>` | Creates/updates the BI dashboards *(done)* |
+| `hsl-datacore bundle <client>` | Writes `deploy/` for the `small` profile: compose, runner image, crontab, backups, cloud-init, README *(done)* |
 | `hsl-datacore docs <client>` | Data dictionary, PII inventory *(done)*; lineage later |

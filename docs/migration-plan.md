@@ -100,11 +100,12 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 - [x] CI `dbt-postgres` now drives everything through `hsl-datacore run` (twice, then a failing run) with a Mailpit SMTP server and checks the e-mails
 - [ ] Metric alerts (`serving.alerts` rules, e.g. sales drop vs 7-day average) — with dashboards in step 9
 
-### 9. Small profile `[ ]`
-- [ ] Docker Compose bundle: Postgres, Metabase (Postgres app DB), runner with supercronic
-- [ ] VM bootstrap (cloud-init or Ansible), provider-agnostic
-- [ ] Metabase provisioning from dashboard specs via API
-- [ ] `pg_dump` backups
+### 9. Small profile `[x]`
+- [x] Docker Compose bundle: Postgres, Metabase (Postgres app DB), runner with supercronic — `hsl-datacore bundle` writes `deploy/` into the client repo; optional Caddy (HTTPS) with `bi.domain`
+- [x] VM bootstrap (cloud-init), provider-agnostic: Ubuntu 24.04 / Debian 12, Docker, Doppler CLI, ufw, key-only SSH
+- [x] Metabase provisioning from dashboard specs via API — serving plugins (`hsl_datacore.serving`), `bi` command and a `run` step; specs in packages' `dashboards/` plus the platform's run-health dashboard
+- [x] `pg_dump` backups — nightly, every database, logged to `hsl_meta.backup_log`; copying off the VM is left to the operator
+- CI brings the bundle up with Docker Compose and checks the dashboards through Metabase's API
 
 ### 10. Proof: one demo client end to end `[ ]`
 - [ ] Demo client with a sample ERP Postgres + one Google Sheet, `generic_erp_sales` enabled

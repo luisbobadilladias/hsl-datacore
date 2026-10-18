@@ -14,7 +14,8 @@ from hsl_datacore.contracts.loader import ContractError, load_contract
 from hsl_datacore.contracts.models import Contract
 from hsl_datacore.model_packages import package_errors
 from hsl_datacore.notifiers import notification_config_errors
-from hsl_datacore.registry import SECRETS_GROUP, WAREHOUSES_GROUP, discover_plugins
+from hsl_datacore.registry import SECRETS_GROUP, SERVING_GROUP, WAREHOUSES_GROUP, discover_plugins, plugin_class
+from hsl_datacore.serving import client_dashboards
 from hsl_datacore.sources import source_config_errors
 
 
@@ -140,6 +141,12 @@ def check_workspace(path: str | Path) -> CheckResult:
                 f"client.yml: notifications[{i}] ({notification.type}): {err}"
                 for err in notification_config_errors(notification)
             )
+        if ws.client.bi:
+            try:
+                plugin_class(SERVING_GROUP, ws.client.bi.type)
+                client_dashboards(ws.client)
+            except ValueError as e:
+                result.errors.append(f"client.yml: bi: {e}")
         source_names = {s.name for s in ws.client.sources}
         for contract in result.contracts:
             ref = contract.settings.source

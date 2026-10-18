@@ -66,6 +66,14 @@ notifications: []
 #    to: [operaciones@example.com]
 """
 
+# When the small bundle's scheduler runs `hsl-datacore run` (cron, in this timezone)
+# schedule: "0 5 * * *"
+
+# BI: `hsl-datacore bi` (and every run) creates the dashboards of the enabled packages
+# bi:
+#   adminEmail: you@example.com     # Metabase admin; password in metabase_admin_password
+#   domain: bi.example.com          # optional: HTTPS through Caddy (`hsl-datacore bundle`)
+
 
 def _requirements(source: str, platform_version: str) -> str:
     return f"""\
