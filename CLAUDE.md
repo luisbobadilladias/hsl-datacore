@@ -53,6 +53,8 @@ Lint with `uvx ruff check packages` (config in `ruff.toml`; `ruff format` is not
 - `validate_contract(path)` returns `(passed, errors)` and never raises; the API's `hsl_api/parsing.py` wraps `parse_contract` for uploads (HTTP 422 with an `errors` list).
 
 - **Clients** (`clients/`): a client lives in its *own* repo (`client.yml` + `contracts/`), never in this repo, which must stay generic because it may be forked. Every CLI command takes a path that `clients/workspace.resolve_workspace()` resolves to a contract file, a contracts directory, or a client directory; in a client directory `apply_client_defaults()` fills settings a contract doesn't set (detected via Pydantic `model_fields_set`). `check_workspace()` collects all errors rather than stopping at the first. `clients/scaffold.py` pins the platform via a VCS URL (`DEFAULT_PLATFORM_SOURCE`, overridable with `HSL_DATACORE_SOURCE`).
+- **Secrets and warehouses** are plugins too (`hsl_datacore.secrets`: `env`, `doppler`; `hsl_datacore.warehouses`: `postgres`), looked up with `registry.plugin_class()`. Secret *names* live in `client.yml` (lowercase; `erp_dsn` ↔ `ERP_DSN` in env/Doppler); values only exist in memory. Generated files must never contain credentials — `profiles.yml` uses `env_var('HSL_PG_*')`, filled by `Warehouse.connection_env()`. Error messages must not echo secret values or DSNs.
+- Generated model SQL casts columns via dbt cross-db macros (`CAST_TYPES` in `generators/dbt.py`); keep model SQL warehouse-agnostic. CI's `dbt-postgres` job runs a real `dbt build`.
 - CLI output goes through Rich: escape any user/contract-provided text with `rich.markup.escape`, or `[...]` in messages is eaten as markup.
 
 ## Testing notes

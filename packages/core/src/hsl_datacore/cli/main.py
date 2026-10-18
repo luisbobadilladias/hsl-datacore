@@ -23,6 +23,7 @@ from hsl_datacore.contracts.models import Contract
 from hsl_datacore.docs import build_docs_artifacts, pii_inventory_rows
 from hsl_datacore.io.filesystem import write_artifacts
 from hsl_datacore.registry import available_generators, build_artifacts
+from hsl_datacore.secrets import SecretError, missing_secrets
 
 app = typer.Typer(help="hsl-datacore – ODCS contracts → dbt, Airflow, and docs", add_completion=False)
 console = Console()
@@ -146,7 +147,7 @@ def generate(
         # ── dry-run ───────────────────────────────────────────────────
         if dry_run:
             table = Table("Artifact", "Path", box=box.ROUNDED, show_lines=False)
-            for artifact in build_artifacts(contract_obj, full_project=full_project, generators=target):
+            for artifact in build_artifacts(contract_obj, full_project=full_project, generators=target, client=ws.client):
                 table.add_row(artifact.artifact_type, str(out_path / artifact.path))
             console.print(f"\n[bold]Dry run[/] — {contract_file.name}\n")
             console.print(table)
@@ -154,7 +155,7 @@ def generate(
 
         # ── generate ──────────────────────────────────────────────────
         written = write_artifacts(
-            build_artifacts(contract_obj, full_project=full_project, generators=target), out_path
+            build_artifacts(contract_obj, full_project=full_project, generators=target, client=ws.client), out_path
         )
         table = Table("Artifact", "Path", box=box.ROUNDED, show_lines=False)
         for f in written:
@@ -186,15 +187,31 @@ def docs(
     console.print(table)
 
 
+def _secret_problems(path: Path) -> list[str]:
+    ws = resolve_workspace(path)
+    if ws.client is None:
+        return ["--check-secrets needs a client directory (with client.yml)"]
+    try:
+        missing = missing_secrets(ws.client)
+    except (SecretError, ValueError) as e:
+        return [f"secrets: {e}"]
+    return [f"secret '{name}' not found ({ws.client.secrets.provider})" for name in missing]
+
+
 @app.command("validate")
 def validate(
     path: str = typer.Argument(".", help="Client directory, directory of contracts, or contract YAML"),
+    check_secrets: bool = typer.Option(
+        False, "--check-secrets", help="Also resolve every referenced secret with the client's provider (values are never shown)"
+    ),
 ):
     """
     Validate a client (client.yml + every contract + cross-contract checks) or a set of contracts.
     Reports every problem; exits 1 if there are errors.
     """
     result = check_workspace(path)
+    if check_secrets and result.ok:
+        result.errors.extend(_secret_problems(Path(path)))
     for warning in result.warnings:
         console.print(f"[bold yellow]![/] {escape(warning)}")
     if result.errors:

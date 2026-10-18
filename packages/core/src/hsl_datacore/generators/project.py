@@ -37,22 +37,15 @@ models:
 """
 
 
-def generate_profiles_yml(contract: Contract) -> str:
-    schema = contract.settings.dbt_schema
-    return f"""\
-# profiles.yml — place this in ~/.dbt/ or set DBT_PROFILES_DIR
-{schema}:
-  target: dev
-  outputs:
-    dev:
-      type: postgres           # TODO: update to your warehouse type
-      host: localhost
-      port: 5432
-      user: "{{ env_var('DBT_USER') }}"
-      password: "{{ env_var('DBT_PASSWORD') }}"
-      dbname: analytics
-      schema: {schema}
-      threads: 4
+def generate_schema_name_macro() -> str:
+    """
+    Use a model's custom schema as-is. dbt's default prefixes it with the target
+    schema (`analytics_staging_analytics_staging`), which isn't what contracts mean.
+    """
+    return """\
+{% macro generate_schema_name(custom_schema_name, node) -%}
+    {%- if custom_schema_name is none -%}{{ target.schema }}{%- else -%}{{ custom_schema_name | trim }}{%- endif -%}
+{%- endmacro %}
 """
 
 

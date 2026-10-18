@@ -4,7 +4,16 @@ All notable changes to hsl-datacore. Versions follow [semver](https://semver.org
 
 ## Unreleased
 
+### Added
+- Secrets providers (`hsl_datacore.secrets` plugins): `env` and `doppler` (API, `$DOPPLER_TOKEN`); `client.yml` `secrets:` block; new client repos default to Doppler.
+- Warehouse adapters (`hsl_datacore.warehouses` plugins): `postgres`. `profiles.yml` holds only `env_var()` references; `warehouse.secret` (default `warehouse_dsn`) is a Postgres URL resolved at run time.
+- `validate --check-secrets`; `validate` rejects warehouse types / secrets providers that aren't installed.
+- Generated models cast columns by `logicalType` using dbt cross-database type macros.
+- Full project includes a `generate_schema_name` macro.
+- CI: end-to-end `dbt build` against Postgres.
+
 ### Fixed
+- Models landed in `<schema>_<schema>` (e.g. `analytics_staging_analytics_staging`) because of dbt's default schema naming.
 - `new-client` pins the platform over HTTPS by default (works with the git credential helper); SSH users can pass `--platform-source` or use a git `insteadOf` rule.
 
 ## 2.0.0 — 2026-10-18

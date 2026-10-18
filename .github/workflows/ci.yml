@@ -42,3 +42,44 @@ jobs:
           profile=$(grep '^profile:' dbt_project.yml | cut -d"'" -f2)
           printf '%s:\n  target: ci\n  outputs:\n    ci:\n      type: duckdb\n      path: ci.duckdb\n' "$profile" > profiles.yml
           "$GITHUB_WORKSPACE/.venv/bin/dbt" compile --profiles-dir .
+
+  # End to end on a real Postgres: client repo → env secrets → generated project → dbt build (models + tests).
+  dbt-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hsl
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: acme
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hsl" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      WAREHOUSE_DSN: postgresql://hsl:ci-only-password@localhost:5432/acme
+      PGPASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - run: uv venv && uv pip install -e packages/core dbt-core dbt-postgres
+      - name: Seed source table
+        run: |
+          psql -h localhost -U hsl -d acme -c "create schema staging;
+            create table staging.customers_orders (customer_id text, order_id text, order_date date, total_amount numeric);
+            insert into staging.customers_orders values ('c1','o1','2026-10-01',150000), ('c2','o2','2026-10-02',99000.5);"
+      - name: Client repo with env secrets
+        run: |
+          .venv/bin/hsl-datacore new-client "$RUNNER_TEMP/acme" --name "ACME S.A."
+          cp packages/core/examples/contracts/customers_orders.yml "$RUNNER_TEMP/acme/contracts/"
+          sed -i 's/provider: doppler/provider: env/' "$RUNNER_TEMP/acme/client.yml"
+          .venv/bin/hsl-datacore validate "$RUNNER_TEMP/acme" --check-secrets
+          .venv/bin/hsl-datacore generate "$RUNNER_TEMP/acme" --output "$RUNNER_TEMP/out" --full-project --target dbt
+          .venv/bin/python .github/scripts/connection_env.py "$RUNNER_TEMP/acme" >> "$GITHUB_ENV"
+      - name: dbt build
+        working-directory: ${{ runner.temp }}/out/dbt
+        run: |
+          "$GITHUB_WORKSPACE/.venv/bin/dbt" build --profiles-dir ..
+          test "$(psql -h localhost -U hsl -d acme -tAc 'select count(*) from analytics_staging.customers_orders')" = 2

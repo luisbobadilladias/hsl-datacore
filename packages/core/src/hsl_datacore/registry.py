@@ -1,27 +1,46 @@
 # src/hsl_datacore/registry.py
 """
-Generator plugin registry.
+Plugin registry.
 
-Generators are discovered through the `hsl_datacore.generators` entry-point
-group, so a new target is added by registering a class in a package's
-pyproject.toml — the CLI and API never import generators directly:
+Plugins are classes discovered through entry-point groups, so a new generator,
+warehouse, or secrets provider is added by registering it in a package's
+pyproject.toml — the CLI and API never import plugins directly:
 
     [project.entry-points."hsl_datacore.generators"]
     dbt = "hsl_datacore.generators.dbt:DbtGenerator"
+
+Groups: hsl_datacore.generators, hsl_datacore.warehouses, hsl_datacore.secrets
 """
 from dataclasses import dataclass
 from importlib.metadata import entry_points
 from typing import Protocol, runtime_checkable
 
 from hsl_datacore.artifacts import Artifact
+from hsl_datacore.clients.config import ClientConfig
 from hsl_datacore.contracts.models import Contract
 
 GENERATORS_GROUP = "hsl_datacore.generators"
+WAREHOUSES_GROUP = "hsl_datacore.warehouses"
+SECRETS_GROUP = "hsl_datacore.secrets"
+
+
+def discover_plugins(group: str) -> dict[str, type]:
+    return {ep.name: ep.load() for ep in entry_points(group=group)}
+
+
+def plugin_class(group: str, name: str) -> type:
+    """The plugin class registered as `name` in `group`; ValueError listing the alternatives if unknown."""
+    discovered = discover_plugins(group)
+    if name not in discovered:
+        kind = group.rsplit(".", 1)[-1]
+        raise ValueError(f"Unknown {kind} plugin '{name}'. Available: {', '.join(sorted(discovered)) or 'none'}")
+    return discovered[name]
 
 
 @dataclass(frozen=True)
 class GenerateContext:
     full_project: bool = False  # also emit project scaffolding (dbt_project.yml, profiles.yml, …)
+    client: ClientConfig | None = None  # set when generating inside a client directory
 
 
 @runtime_checkable
@@ -32,7 +51,7 @@ class Generator(Protocol):
 
 
 def _discover() -> dict[str, type]:
-    return {ep.name: ep.load() for ep in entry_points(group=GENERATORS_GROUP)}
+    return discover_plugins(GENERATORS_GROUP)
 
 
 def available_generators() -> list[str]:
@@ -68,9 +87,10 @@ def build_artifacts(
     contract: Contract,
     full_project: bool = False,
     generators: list[str] | None = None,
+    client: ClientConfig | None = None,
 ) -> list[Artifact]:
     """All artifacts the selected generators produce for one contract."""
-    ctx = GenerateContext(full_project=full_project)
+    ctx = GenerateContext(full_project=full_project, client=client)
     artifacts: list[Artifact] = []
     for generator in load_generators(generators):
         artifacts.extend(generator.generate(contract, ctx))

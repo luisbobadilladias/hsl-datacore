@@ -12,6 +12,7 @@ from pathlib import Path
 from hsl_datacore.clients.config import ClientConfig, ClientConfigError, is_client_dir, load_client_config
 from hsl_datacore.contracts.loader import ContractError, load_contract
 from hsl_datacore.contracts.models import Contract
+from hsl_datacore.registry import SECRETS_GROUP, WAREHOUSES_GROUP, discover_plugins
 
 
 class WorkspaceError(ValueError):
@@ -123,5 +124,17 @@ def check_workspace(path: str | Path) -> CheckResult:
     if ws.client:
         for dup in _duplicates([s.name for s in ws.client.sources]):
             result.errors.append(f"client.yml: duplicate source name '{dup}'")
+        warehouses = discover_plugins(WAREHOUSES_GROUP)
+        if ws.client.warehouse_type not in warehouses:
+            result.errors.append(
+                f"client.yml: warehouse '{ws.client.warehouse_type}' is not available "
+                f"(installed: {', '.join(sorted(warehouses))})"
+            )
+        providers = discover_plugins(SECRETS_GROUP)
+        if ws.client.secrets.provider not in providers:
+            result.errors.append(
+                f"client.yml: secrets provider '{ws.client.secrets.provider}' is not available "
+                f"(installed: {', '.join(sorted(providers))})"
+            )
 
     return result

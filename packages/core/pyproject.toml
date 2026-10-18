@@ -25,10 +25,17 @@ dev = ["pytest>=7.0"]
 [project.scripts]
 hsl-datacore = "hsl_datacore.cli.main:app"
 
-# Generator plugins — other packages can register more under this group
+# Plugins — other packages can register more under these groups (see registry.py)
 [project.entry-points."hsl_datacore.generators"]
 dbt = "hsl_datacore.generators.dbt:DbtGenerator"
 airflow = "hsl_datacore.generators.airflow:AirflowGenerator"
+
+[project.entry-points."hsl_datacore.warehouses"]
+postgres = "hsl_datacore.warehouses.postgres:PostgresWarehouse"
+
+[project.entry-points."hsl_datacore.secrets"]
+env = "hsl_datacore.secrets.env:EnvSecrets"
+doppler = "hsl_datacore.secrets.doppler:DopplerSecrets"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

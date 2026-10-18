@@ -191,3 +191,40 @@ def test_docs_in_client_dir(tmp_path):
     result = runner.invoke(app, ["docs", str(client_dir), "--output", str(tmp_path / "docs")])
     assert result.exit_code == 0, result.output
     assert "2 personal-data column(s)" in result.output
+
+
+def _set_client_yml(client_dir: Path, **overrides) -> None:
+    cfg = yaml.safe_load((client_dir / "client.yml").read_text())
+    cfg.update(overrides)
+    (client_dir / "client.yml").write_text(yaml.safe_dump(cfg))
+
+
+def test_new_client_defaults_to_doppler(tmp_path):
+    client = load_client_config(_new_client(tmp_path))
+    assert client.secrets.provider == "doppler"
+    assert client.warehouse.secret == "warehouse_dsn"
+
+
+def test_validate_check_secrets(tmp_path, monkeypatch):
+    client_dir = _new_client(tmp_path, "products.yml")
+    _set_client_yml(client_dir, secrets={"provider": "env"}, sources=[{"name": "erp", "type": "postgres", "secret": "erp_dsn"}])
+    monkeypatch.setenv("WAREHOUSE_DSN", "postgresql://u:topsecret@h/db")
+    monkeypatch.delenv("ERP_DSN", raising=False)
+
+    bad = runner.invoke(app, ["validate", str(client_dir), "--check-secrets"])
+    assert bad.exit_code == 1
+    assert "secret 'erp_dsn' not found (env)" in bad.output
+    assert "topsecret" not in bad.output
+
+    monkeypatch.setenv("ERP_DSN", "postgresql://u:p@erp/db")
+    ok = runner.invoke(app, ["validate", str(client_dir), "--check-secrets"])
+    assert ok.exit_code == 0, ok.output
+
+
+def test_validate_rejects_unavailable_plugins(tmp_path):
+    client_dir = _new_client(tmp_path, "products.yml")
+    _set_client_yml(client_dir, profile="managed", secrets={"provider": "vault"})
+    result = runner.invoke(app, ["validate", str(client_dir)])
+    assert result.exit_code == 1
+    assert "warehouse 'bigquery' is not available" in result.output
+    assert "secrets provider 'vault' is not available" in result.output

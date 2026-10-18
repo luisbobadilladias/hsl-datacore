@@ -62,6 +62,19 @@ class ClientDefaults(_ConfigModel):
 
 class WarehouseConfig(_ConfigModel):
     type: Literal["postgres", "bigquery"] | None = None  # default: from profile
+    secret: str = "warehouse_dsn"  # secret holding the warehouse connection
+
+    @field_validator("secret")
+    @classmethod
+    def _valid_secret(cls, value: str) -> str:
+        return _name(value)
+
+
+class SecretsConfig(_ConfigModel):
+    """Where secret names in this file are resolved. Values never appear in config."""
+    provider: str = "env"        # env | doppler (any registered hsl_datacore.secrets plugin)
+    project: str | None = None   # doppler: project; default: client id
+    config: str = "prd"          # doppler: config (environment)
 
 
 class SourceConfig(BaseModel):
@@ -88,6 +101,7 @@ class ClientConfig(_ConfigModel):
     timezone: str = "America/Asuncion"
     contracts: str = "contracts"  # directory relative to client.yml
     warehouse: WarehouseConfig = Field(default_factory=WarehouseConfig)
+    secrets: SecretsConfig = Field(default_factory=SecretsConfig)
     defaults: ClientDefaults = Field(default_factory=ClientDefaults)
     sources: list[SourceConfig] = []
 
@@ -108,6 +122,12 @@ class ClientConfig(_ConfigModel):
     @property
     def warehouse_type(self) -> str:
         return self.warehouse.type or PROFILE_WAREHOUSE[self.profile]
+
+    @property
+    def secret_names(self) -> list[str]:
+        """Every secret this config references, in order, without duplicates."""
+        names = [self.warehouse.secret] + [s.secret for s in self.sources if s.secret]
+        return list(dict.fromkeys(names))
 
 
 class ClientConfigError(ValueError):

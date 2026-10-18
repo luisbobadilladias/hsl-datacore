@@ -4,14 +4,23 @@ from typing import Any
 
 from hsl_datacore.artifacts import DBT_MODEL_SQL, DBT_SCHEMA_YAML, DBT_SOURCES_YAML, Artifact
 from hsl_datacore.contracts.models import Contract, ODCSProperty
-from hsl_datacore.generators.project import (
-    generate_dbt_project_yml,
-    generate_gitkeep,
-    generate_profiles_yml,
-)
+from hsl_datacore.generators.project import generate_dbt_project_yml, generate_gitkeep, generate_schema_name_macro
 from hsl_datacore.registry import GenerateContext
+from hsl_datacore.warehouses import warehouse_for
 
 DBT_PLACEHOLDER_DIRS = ["macros", "tests", "seeds", "analyses", "snapshots"]
+
+# ODCS logicalType → portable SQL type. dbt's cross-database type macros keep the
+# generated models warehouse-agnostic (Postgres, BigQuery, …); object/array stay uncast.
+CAST_TYPES = {
+    "string": "{{ dbt.type_string() }}",
+    "integer": "{{ dbt.type_bigint() }}",
+    "number": "{{ dbt.type_numeric() }}",
+    "boolean": "{{ dbt.type_boolean() }}",
+    "timestamp": "{{ dbt.type_timestamp() }}",
+    "date": "date",
+    "time": "time",
+}
 
 
 class DbtGenerator:
@@ -34,7 +43,16 @@ class DbtGenerator:
             artifacts.append(
                 Artifact(PurePosixPath("dbt", "dbt_project.yml"), generate_dbt_project_yml(contract), "dbt_project.yml")
             )
-            artifacts.append(Artifact(PurePosixPath("profiles.yml"), generate_profiles_yml(contract), "profiles.yml"))
+            schema = contract.settings.dbt_schema
+            profiles = warehouse_for(ctx.client).dbt_profiles_yml(profile=schema, schema=schema)
+            artifacts.append(Artifact(PurePosixPath("profiles.yml"), profiles, "profiles.yml"))
+            artifacts.append(
+                Artifact(
+                    PurePosixPath("dbt", "macros", "generate_schema_name.sql"),
+                    generate_schema_name_macro(),
+                    "dbt schema naming macro",
+                )
+            )
             for placeholder_dir in DBT_PLACEHOLDER_DIRS:
                 artifacts.append(
                     Artifact(
@@ -67,9 +85,14 @@ def _tests_for_property(prop: ODCSProperty) -> list[str | dict[str, Any]]:
     return tests
 
 
+def _select_column(prop: ODCSProperty) -> str:
+    sql_type = CAST_TYPES.get(prop.logicalType or "")
+    return f"cast({prop.name} as {sql_type}) as {prop.name}" if sql_type else prop.name
+
+
 def generate_dbt_model_sql(contract: Contract) -> str:
     obj = contract.primary_object
-    cols = ",\n    ".join([p.name for p in obj.properties]) if obj else ""
+    cols = ",\n    ".join([_select_column(p) for p in obj.properties]) if obj else ""
     return f"""{{{{ config(
     materialized='{contract.settings.materialization}',
     schema='{contract.settings.dbt_schema}'

@@ -86,9 +86,9 @@ hsl-datacore generate examples/contracts/ --validate-only
 # Data dictionary (Markdown) + personal-data inventory (CSV) across all contracts
 hsl-datacore docs examples/contracts/ --output ./generated_docs
 
-# Client repos: scaffold one, add contracts, validate, generate
+# Client repos: scaffold one, add contracts, validate (and resolve secrets), generate
 hsl-datacore new-client ../acme-data --name "ACME S.A." --profile small
-hsl-datacore validate ../acme-data
+hsl-datacore validate ../acme-data --check-secrets   # needs $DOPPLER_TOKEN (provider: doppler)
 hsl-datacore generate ../acme-data --full-project   # client defaults fill dbtSchema/schedule
 ```
 

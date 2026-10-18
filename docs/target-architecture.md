@@ -82,10 +82,10 @@ class SourceConnector(Protocol):
     def extract(self, cfg, secrets, dest: "Warehouse") -> RunResult: ...
 
 class Warehouse(Protocol):
-    kind: str
-    def dbt_target(self, client, secrets) -> dict: ...                # profiles.yml target
-    def dlt_destination(self, client, secrets): ...
-    def schema(self, client, layer: str) -> str: ...
+    name: str
+    def dbt_profiles_yml(self, profile: str, schema: str) -> str: ...  # env_var() references only
+    def connection_env(self, client, secrets) -> dict[str, str]: ...   # values for those env vars, at run time
+    # dlt destination added with ingestion (step 6)
 
 class Generator(Protocol):
     def generate(self, contract: Contract, ctx: Context) -> list[Artifact]: ...
@@ -99,8 +99,9 @@ class Serving(Protocol):
 class Notifier(Protocol):
     def send(self, channel: str, message: str) -> None: ...
 
-class SecretsProvider(Protocol):
-    def get(self, client_id: str, key: str) -> str: ...
+class SecretsProvider(Protocol):   # constructed per client from client.yml `secrets`
+    name: str
+    def get(self, secret: str) -> str: ...  # KeyError if missing; values never logged
 ```
 
 `Artifact` lists replace the triplicated path layout: the CLI, filesystem writer, and API all consume the same generator output.

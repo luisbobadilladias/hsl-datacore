@@ -62,10 +62,14 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 - [x] `schedule` / `dbtSchema`: contracts may still set them; client `defaults` apply when a contract doesn't (no deprecation needed — no existing users)
 - Not yet: secret references are checked for format only; resolving them needs the secrets provider (step 5)
 
-### 5. Warehouse + secrets `[ ]`
-- [ ] Use column `logicalType` in generated models (casts via the warehouse adapter)
-- [ ] Postgres warehouse adapter (dbt target + dlt destination + schema naming)
-- [ ] `SecretsProvider` interface; env provider for dev; Doppler provider (one Doppler project per client)
+### 5. Warehouse + secrets `[x]`
+- [x] Columns cast by `logicalType` with dbt's cross-database type macros (`dbt.type_string()`, …) — portable without a per-warehouse cast table
+- [x] Postgres warehouse adapter: `profiles.yml` with `env_var()` references only; `connection_env()` turns the client's `warehouse_dsn` secret into `HSL_PG_*` variables at run time
+- [x] `SecretsProvider` plugins: `env` (also works under `doppler run`) and `doppler` (API + service token in `$DOPPLER_TOKEN`; one Doppler project per client, config `prd` by default); new client repos default to Doppler
+- [x] `validate --check-secrets` resolves every referenced secret without printing values; `validate` rejects warehouse types / providers that aren't installed
+- [x] Full project ships a `generate_schema_name` macro (dbt's default produced `analytics_staging_analytics_staging`)
+- [x] Verified end to end on real Postgres (local + new `dbt-postgres` CI job): client repo → env secrets → generated project → `dbt build`, models and tests pass
+- Moved to step 6: dlt destination (belongs with ingestion). Schema naming: not needed — each client has its own database, so schemas need no client prefix
 
 ### 6. Source connectors `[ ]`
 - [ ] dlt-based `sql` (Postgres, MySQL, SQL Server), `files` (Excel, CSV, Google Sheets)

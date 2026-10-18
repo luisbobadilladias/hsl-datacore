@@ -34,6 +34,17 @@ timezone: {timezone}
 
 # contracts: contracts           # directory with this client's ODCS contracts
 
+# Secret names below (warehouse, sources) are resolved here — values never live in this repo.
+# doppler: one Doppler project per client; run with a service token in $DOPPLER_TOKEN.
+# env: environment variables (erp_dsn → $ERP_DSN), e.g. under `doppler run -- …`.
+secrets:
+  provider: doppler
+  # project: {client_id}      # default: client id
+  config: prd
+
+warehouse:
+  secret: warehouse_dsn       # postgresql://user:password@host:5432/dbname
+
 # Applied to every contract that doesn't set the setting in its customProperties
 defaults:
   dbtSchema: analytics
