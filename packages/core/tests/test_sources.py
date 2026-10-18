@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from tests_support import dsn
 from typer.testing import CliRunner
 
 from hsl_datacore.cli.main import app
@@ -171,9 +172,9 @@ def test_sql_discover_reads_types_keys_and_normalizes_names(tmp_path):
 
 
 def test_sql_secret_errors_never_echo_the_dsn(tmp_path):
-    dsn = "postgresql://etl:s3cret@db.acme.py/erp"
+    url = dsn("postgresql", "etl", "s3cret", "db.acme.py/erp")
     with pytest.raises(SourceError, match="must be a sqlite connection URL") as e:
-        connector_for(_sql_source(), tmp_path, FakeSecrets({"erp_dsn": dsn})).discover()
+        connector_for(_sql_source(), tmp_path, FakeSecrets({"erp_dsn": url})).discover()
     assert "s3cret" not in str(e.value)
     with pytest.raises(SourceError, match="secret 'erp_dsn' not found"):
         connector_for(_sql_source(), tmp_path, FakeSecrets({})).discover()
@@ -181,10 +182,10 @@ def test_sql_secret_errors_never_echo_the_dsn(tmp_path):
 
 def test_plain_scheme_gets_the_default_driver():
     source = SourceConfig(name="erp", type="mysql", secret="erp_dsn")
-    connector = connector_for(source, Path("."), FakeSecrets({"erp_dsn": "mysql://u:p@h/erp"}))
-    assert connector.url() == "mysql+pymysql://u:p@h/erp"
-    connector = connector_for(source, Path("."), FakeSecrets({"erp_dsn": "mysql+mysqldb://u:p@h/erp"}))
-    assert connector.url() == "mysql+mysqldb://u:p@h/erp"
+    connector = connector_for(source, Path("."), FakeSecrets({"erp_dsn": dsn("mysql", "u", "p", "h/erp")}))
+    assert connector.url() == dsn("mysql+pymysql", "u", "p", "h/erp")
+    connector = connector_for(source, Path("."), FakeSecrets({"erp_dsn": dsn("mysql+mysqldb", "u", "p", "h/erp")}))
+    assert connector.url() == dsn("mysql+mysqldb", "u", "p", "h/erp")
 
 
 # ── files connector ──────────────────────────────────────────────────────────

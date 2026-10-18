@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 
 import pytest
 import yaml
-from tests_support import CONTRACTS_DIR
+from tests_support import CONTRACTS_DIR, dsn
 
 from hsl_datacore.clients.config import parse_client_config
 from hsl_datacore.contracts.loader import load_contract
@@ -55,7 +55,7 @@ def test_provider_selected_from_client_config():
 def test_missing_secrets_lists_unresolved_names(monkeypatch):
     client = _client(sources=[{"name": "erp", "type": "postgres", "secret": "erp_dsn"}])
     assert client.secret_names == ["warehouse_dsn", "erp_dsn"]
-    monkeypatch.setenv("WAREHOUSE_DSN", "postgresql://u:p@h/db")
+    monkeypatch.setenv("WAREHOUSE_DSN", dsn("postgresql", "u", "p", "h/db"))
     monkeypatch.delenv("ERP_DSN", raising=False)
     assert missing_secrets(client) == ["erp_dsn"]
 
@@ -96,7 +96,7 @@ def test_doppler_http_error_message_without_token():
 # ── Postgres warehouse ───────────────────────────────────────────────────────
 
 def test_connection_env_from_dsn():
-    secrets = FakeSecrets({"warehouse_dsn": "postgresql://etl%40acme:p%3Ass@db.acme.py:6543/acme?sslmode=require"})
+    secrets = FakeSecrets({"warehouse_dsn": dsn("postgresql", "etl%40acme", "p%3Ass", "db.acme.py:6543/acme?sslmode=require")})
     env = PostgresWarehouse().connection_env(_client(), secrets)
     assert env == {
         "HSL_PG_HOST": "db.acme.py",
@@ -109,14 +109,14 @@ def test_connection_env_from_dsn():
 
 
 def test_connection_env_uses_configured_secret_and_default_port():
-    secrets = FakeSecrets({"dw": "postgres://u:p@h/db"})
+    secrets = FakeSecrets({"dw": dsn("postgres", "u", "p", "h/db")})
     env = PostgresWarehouse().connection_env(_client(warehouse={"secret": "dw"}), secrets)
     assert env["HSL_PG_PORT"] == "5432"
     assert "HSL_PG_SSLMODE" not in env
 
 
 def test_invalid_dsn_error_never_contains_the_secret():
-    secrets = FakeSecrets({"warehouse_dsn": "mysql://user:hunter2@host/db"})
+    secrets = FakeSecrets({"warehouse_dsn": dsn("mysql", "user", "hunter2", "host/db")})
     with pytest.raises(SecretError) as exc:
         PostgresWarehouse().connection_env(_client(), secrets)
     assert "hunter2" not in str(exc.value)

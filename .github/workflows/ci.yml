@@ -52,7 +52,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: hsl
-          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: acme
         ports: ["5432:5432"]
         options: >-
@@ -61,16 +61,20 @@ jobs:
         image: axllent/mailpit:v1.27
         ports: ["1025:1025", "8025:8025"]
     env:
-      WAREHOUSE_DSN: postgresql://hsl:ci-only-password@localhost:5432/acme
-      ERP_DSN: postgresql://hsl:ci-only-password@localhost:5432/erp
+      # throwaway password, different on every run; DSNs are assembled in the first step so the
+      # workflow contains no credential-shaped URLs (secret scanners report those as leaks)
+      PGPASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
       SMTP_URL: smtp+insecure://localhost:1025
-      PGPASSWORD: ci-only-password
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.11"
       - run: uv venv && uv pip install -e 'packages/core[ingest,dbt]'
+      - name: Connection URLs
+        run: |
+          echo "WAREHOUSE_DSN=postgresql://hsl:${PGPASSWORD}@localhost:5432/acme" >> "$GITHUB_ENV"
+          echo "ERP_DSN=postgresql://hsl:${PGPASSWORD}@localhost:5432/erp" >> "$GITHUB_ENV"
       - name: Seed the source ERP database
         run: |
           psql -h localhost -U hsl -d acme -c "create database erp"
@@ -103,7 +107,7 @@ jobs:
           test "$(q "select count(*) from serving.sales_by_customer where customer_name = 'Juan Pérez'")" = 1
           test "$(q "select count(*) from hsl_meta.run_log where step = 'run' and status = 'success'")" = 2
           curl -s localhost:8025/api/v1/messages | jq -e '.total == 2 and all(.messages[]; .Subject | endswith("run succeeded"))'
-          if grep -r ci-only-password "$RUNNER_TEMP/acme"; then exit 1; fi   # incl. the generated project in .hsl/
+          if grep -rF "$PGPASSWORD" "$RUNNER_TEMP/acme"; then exit 1; fi   # incl. the generated project in .hsl/
       - name: A failing run is reported
         run: |
           rm "$RUNNER_TEMP/acme/data/precios.csv"

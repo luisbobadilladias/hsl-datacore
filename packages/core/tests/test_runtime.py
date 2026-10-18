@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import yaml
+from tests_support import dsn
 from typer.testing import CliRunner
 
 from hsl_datacore import runtime
@@ -67,9 +68,9 @@ def _email(url, **extra):
 @pytest.mark.parametrize(
     "url, cls, port, starttls",
     [
-        ("smtp://u%40x.com:p%3Ass@mail.example.com", "SMTP", 587, True),
-        ("smtps://u%40x.com:p%3Ass@mail.example.com", "SMTP_SSL", 465, False),
-        ("smtp+insecure://u%40x.com:p%3Ass@localhost:1025", "SMTP", 1025, False),
+        (dsn("smtp", "u%40x.com", "p%3Ass", "mail.example.com"), "SMTP", 587, True),
+        (dsn("smtps", "u%40x.com", "p%3Ass", "mail.example.com"), "SMTP_SSL", 465, False),
+        (dsn("smtp+insecure", "u%40x.com", "p%3Ass", "localhost:1025"), "SMTP", 1025, False),
     ],
 )
 def test_email_sends_over_smtp(url, cls, port, starttls):
@@ -84,11 +85,11 @@ def test_email_sends_over_smtp(url, cls, port, starttls):
 
 
 def test_email_from_and_errors_never_echo_the_password():
-    msg = _email("smtp://u:p@h", **{"from": "Reportes <r@example.com>"}).message("S", "B", "u")
+    msg = _email(dsn("smtp", "u", "p", "h"), **{"from": "Reportes <r@example.com>"}).message("S", "B", "u")
     assert msg["From"] == "Reportes <r@example.com>"
 
     with pytest.raises(NotifyError, match="must be an SMTP URL") as e:
-        _email("https://u:s3cret@h").send("S", "B")
+        _email(dsn("https", "u", "s3cret", "h")).send("S", "B")
     assert "s3cret" not in str(e.value)
 
     import smtplib
@@ -96,7 +97,7 @@ def test_email_from_and_errors_never_echo_the_password():
     with patch("hsl_datacore.notifiers.smtp.smtplib.SMTP") as smtp_cls:
         smtp_cls.return_value.__enter__.return_value.login.side_effect = smtplib.SMTPAuthenticationError(535, b"no")
         with pytest.raises(NotifyError, match="login failed for user 'u'") as e:
-            _email("smtp://u:s3cret@h").send("S", "B")
+            _email(dsn("smtp", "u", "s3cret", "h")).send("S", "B")
     assert "s3cret" not in str(e.value)
 
 
@@ -174,8 +175,8 @@ def _client_dir(tmp_path, notifications=()):
 
     secrets = FakeSecrets({
         "erp_dsn": f"sqlite:///{db}",
-        "warehouse_dsn": "postgresql://u:p@localhost/acme",  # only parsed for dbt's env vars
-        "smtp_url": "smtp://u:p@mail.example.com",
+        "warehouse_dsn": dsn("postgresql", "u", "p", "localhost/acme"),  # only parsed for dbt's env vars
+        "smtp_url": dsn("smtp", "u", "p", "mail.example.com"),
     })
     import dlt
 

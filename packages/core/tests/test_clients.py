@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from tests_support import dsn
 from typer.testing import CliRunner
 
 from hsl_datacore.cli.main import app
@@ -63,7 +64,7 @@ def test_source_connector_fields_are_kept():
         ({"profile": "huge"}, "profile"),
         ({"timezone": "Mars/Base"}, "unknown timezone"),
         ({"defualts": {}}, "defualts: Extra inputs are not permitted"),
-        ({"sources": [{"name": "erp", "type": "postgres", "secret": "postgres://u:p@h/db"}]}, "sources/0/secret"),
+        ({"sources": [{"name": "erp", "type": "postgres", "secret": dsn("postgres", "u", "p", "h/db")}]}, "sources/0/secret"),
     ],
 )
 def test_invalid_config_messages(overrides, fragment):
@@ -208,7 +209,7 @@ def test_new_client_defaults_to_doppler(tmp_path):
 def test_validate_check_secrets(tmp_path, monkeypatch):
     client_dir = _new_client(tmp_path, "products.yml")
     _set_client_yml(client_dir, secrets={"provider": "env"}, sources=[{"name": "erp", "type": "postgres", "secret": "erp_dsn"}])
-    monkeypatch.setenv("WAREHOUSE_DSN", "postgresql://u:topsecret@h/db")
+    monkeypatch.setenv("WAREHOUSE_DSN", dsn("postgresql", "u", "topsecret", "h/db"))
     monkeypatch.delenv("ERP_DSN", raising=False)
 
     bad = runner.invoke(app, ["validate", str(client_dir), "--check-secrets"])
@@ -216,7 +217,7 @@ def test_validate_check_secrets(tmp_path, monkeypatch):
     assert "secret 'erp_dsn' not found (env)" in bad.output
     assert "topsecret" not in bad.output
 
-    monkeypatch.setenv("ERP_DSN", "postgresql://u:p@erp/db")
+    monkeypatch.setenv("ERP_DSN", dsn("postgresql", "u", "p", "erp/db"))
     ok = runner.invoke(app, ["validate", str(client_dir), "--check-secrets"])
     assert ok.exit_code == 0, ok.output
 
