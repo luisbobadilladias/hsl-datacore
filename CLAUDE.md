@@ -30,12 +30,12 @@ hsl-datacore generate <file-or-dir> --validate-only   # ODCS v3.1.0 JSON Schema 
 hsl-datacore docs <file-or-dir> --output ./generated_docs   # data_dictionary.md + pii_inventory.csv (docs.py)
 hsl-datacore new-client <dir> --name "…"                   # scaffold a client repo
 hsl-datacore validate <client-dir-or-contracts>            # client.yml + contracts + cross-checks; exit 1 on errors
-hsl-datacore run <client-dir>                              # validate → ingest → dbt build → bi → run log → notify
 hsl-datacore bundle <client-dir>                           # deploy/ for the small profile (compose, cloud-init)
 hsl-datacore add-source <client> postgres --name erp       # client.yml entry + draft contracts (needs [ingest])
 hsl-datacore ingest <client>                               # dlt load into raw_<source>
 hsl-datacore package [name]                                # list model packages / show inputs to map
-hsl-datacore run <client>                                  # validate → ingest → generate → dbt build → run log → notify (needs [ingest,dbt])
+hsl-datacore run <client>                                  # validate → ingest → generate → dbt build → bi → run log → notify (needs [ingest,dbt])
+hsl-datacore bi <client>                                   # create/update Metabase dashboards from specs
 
 # API
 uvicorn hsl_api.main:app --reload --app-dir packages/api/src   # or after pip install -e; Swagger at /docs
@@ -46,7 +46,7 @@ docker compose up
 
 Releases: bump `version` in both `pyproject.toml` files (+ the API's `hsl-datacore>=` floor), add a `CHANGELOG.md` entry, tag `vX.Y.Z` — client repos pin these tags.
 
-Lint with `uvx ruff check packages` (config in `ruff.toml`; `ruff format` is not enforced). CI (`.github/workflows/ci.yml`) runs lint, pytest on Python 3.10 and 3.13, a `dbt compile` (dbt-duckdb) of the project generated from the example contracts, and `dbt-postgres`: add-source → `hsl-datacore run` (ingest, dbt build, run log, e-mail to a Mailpit service) on a real Postgres, including a failing run. Requires Python ≥ 3.10.
+Lint with `uvx ruff check packages` (config in `ruff.toml`; `ruff format` is not enforced). CI (`.github/workflows/ci.yml`) runs lint, pytest on Python 3.10 and 3.13, a `dbt compile` (dbt-duckdb) of the project generated from the example contracts, and `dbt-postgres`: add-source → `hsl-datacore run` (ingest, dbt build, run log, e-mail to a Mailpit service) on a real Postgres, including a failing run; and `bundle-compose`: `hsl-datacore bundle` → `docker compose up` → a run inside the runner container → dashboards checked through Metabase's API, backups, read-only role. Docker isn't available locally — the bundle is only proven in CI. Requires Python ≥ 3.10.
 
 ## Architecture
 
