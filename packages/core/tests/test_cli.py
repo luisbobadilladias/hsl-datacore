@@ -48,3 +48,25 @@ def test_generate_unknown_target_exits_1(tmp_path):
     )
     assert result.exit_code == 1
     assert not any(tmp_path.iterdir())
+
+
+def test_validate_only_passes_for_examples():
+    result = runner.invoke(app, ["generate", str(CONTRACTS_DIR), "--validate-only"])
+    assert result.exit_code == 0, result.output
+    assert "is valid" in result.output
+
+
+def test_validate_only_fails_with_errors(tmp_path):
+    bad = tmp_path / "bad.yml"
+    bad.write_text("apiVersion: 3.1.0\nkind: DataContract\nid: x\nstatus: active\n")
+    result = runner.invoke(app, ["generate", str(bad), "--validate-only"])
+    assert result.exit_code == 1
+    assert "failed validation" in result.output
+
+
+def test_generate_invalid_contract_exits_1(tmp_path):
+    bad = tmp_path / "bad.yml"
+    bad.write_text("apiVersion: 3.1.0\nkind: DataContract\nid: x\nstatus: active\n")
+    result = runner.invoke(app, ["generate", str(bad), "--output", str(tmp_path / "out")])
+    assert result.exit_code == 1
+    assert not (tmp_path / "out").exists()

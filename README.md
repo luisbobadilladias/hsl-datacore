@@ -13,7 +13,7 @@ Write an [ODCS v3.1.0](https://bitol-io.github.io/open-data-contract-standard/v3
 | Layer | Technology |
 |---|---|
 | Contract schema | [Open Data Contract Standard (ODCS) v3.1.0](https://bitol-io.github.io/open-data-contract-standard/v3.1.0/) |
-| Validation engine | [datacontract-cli](https://github.com/datacontract/datacontract-cli) (Python) |
+| Validation | Official ODCS v3.1.0 JSON Schema (bundled) + `jsonschema` |
 | Core / CLI | Python · Pydantic v2 · Typer · Rich — `packages/core` |
 | API | FastAPI · SQLModel · SQLite — `packages/api` |
 | UI | [Data Contract Editor](https://github.com/datacontract/datacontract-editor) — `packages/ui` |
@@ -80,9 +80,8 @@ hsl-datacore generate examples/contracts/customers_orders.yml --full-project
 # Run only some generator plugins (repeatable; default: all registered)
 hsl-datacore generate examples/contracts/ --target dbt
 
-# Validate a contract (requires Python 3.10+ and datacontract-cli)
-pip install 'datacontract-cli[all]'
-hsl-datacore generate examples/contracts/customers_orders.yml --validate-only
+# Validate contracts against ODCS v3.1.0 (exit code 1 if any is invalid)
+hsl-datacore generate examples/contracts/ --validate-only
 ```
 
 ### Option C — API standalone
@@ -99,62 +98,81 @@ uvicorn hsl_api.main:app --reload
 
 ## ODCS Contract Format
 
-Contracts follow [ODCS v3.1.0](https://bitol-io.github.io/open-data-contract-standard/v3.1.0/) with HSL-specific extensions under the `x_hsl` key.
+Contracts are plain [ODCS v3.1.0](https://bitol-io.github.io/open-data-contract-standard/v3.1.0/): every contract is validated against the official ODCS JSON Schema (bundled, no extra install). hsl-datacore settings are ODCS `customProperties` with reserved names; any other custom properties are kept and ignored, so you can add your own.
 
 ```yaml
-apiVersion: 3.1.0
+apiVersion: v3.1.0
 kind: DataContract
 id: urn:datacontract:staging:customers_orders
+version: 1.0.0
 status: active
 name: customers_orders
-description: Customer order records from raw S3 CSV source
-owner: data_team
-owners:
-  - data_team
-  - backend_team
-tags:
-  - staging
-  - finance
+description:
+  purpose: Customer order records from raw S3 CSV source
+team:
+  name: data_team
+tags: [staging, finance]
 
-# HSL-specific extensions
-x_hsl:
-  layer: staging              # raw | staging | intermediate | mart
-  dbt_schema: analytics_staging
-  materialization: view       # view | table | incremental
-  schedule: "0 3 * * *"
-  freshness_sla_hours: 24     # optional SLA
-  partition_by: order_date    # optional partition column
+# hsl-datacore settings (reserved customProperties)
+customProperties:
+  - { property: layer, value: staging }              # raw | staging | intermediate | mart
+  - { property: dbtSchema, value: analytics_staging }
+  - { property: materialization, value: view }       # view | table | incremental
+  - { property: schedule, value: "0 3 * * *" }
+  - { property: freshnessSlaHours, value: 24 }       # optional
+  - { property: partitionBy, value: order_date }     # optional
 
 servers:
-  source:
+  - server: source
     type: s3
     location: s3://company-raw/customers/orders.csv
 
 schema:
   - name: customers_orders
-    type: table
+    physicalType: table
     properties:
       - name: customer_id
-        type: string
-        required: true          # → not_null dbt test
+        logicalType: string
+        required: true                               # → not_null
       - name: order_id
-        type: string
+        logicalType: string
         required: true
-        quality:
-          - type: unique        # → unique dbt test
+        unique: true                                 # → unique
+      - name: customer_email
+        logicalType: string
+        classification: restricted
+        customProperties:
+          - property: pii                            # personal data (Ley 7593 inventory)
+            value: { category: contact, access: restricted, retention: 5y, purpose: invoicing }
       - name: status
-        type: string
-        enum: [pending, confirmed, shipped, delivered, cancelled]
-        # → accepted_values dbt test
+        logicalType: string
+        quality:                                     # → accepted_values
+          - type: library
+            metric: invalidValues
+            mustBe: 0
+            arguments:
+              validValues: [pending, confirmed, shipped, delivered, cancelled]
 ```
+
+### Reserved customProperties
+
+| Level | Property | Values | Default |
+|---|---|---|---|
+| Contract | `layer` | `raw`, `staging`, `intermediate`, `mart` | `staging` |
+| Contract | `materialization` | `view`, `table`, `incremental` | `view` |
+| Contract | `dbtSchema` | dbt schema name | `analytics` |
+| Contract | `schedule` | cron or Airflow preset | `@daily` |
+| Contract | `freshnessSlaHours` | integer | — |
+| Contract | `partitionBy` | column name | — |
+| Column | `pii` | `{category, access: public\|internal\|restricted, retention, purpose}` | — |
 
 ### ODCS → dbt test mapping
 
 | ODCS property attribute | Generated dbt test |
 |---|---|
-| `required: true` | `not_null` |
-| `enum: [...]` | `accepted_values` |
-| `quality: [{type: unique}]` | `unique` |
+| `required: true`, `primaryKey: true`, or `{metric: nullValues, mustBe: 0}` | `not_null` |
+| `{metric: invalidValues, arguments: {validValues: [...]}}` | `accepted_values` |
+| `unique: true`, `primaryKey: true`, or `{metric: duplicateValues, mustBe: 0}` | `unique` |
 
 See `packages/core/examples/contracts/` for more examples (S3, PostgreSQL, Kinesis).
 
@@ -171,7 +189,7 @@ See `packages/core/examples/contracts/` for more examples (S3, PostgreSQL, Kines
 | `DELETE` | `/contracts/{id}` | Delete a contract |
 | `POST` | `/contracts/{id}/generate` | Generate dbt + Airflow artifacts |
 | `POST` | `/contracts/{id}/pr` | Open a GitHub PR with generated artifacts |
-| `POST` | `/contracts/validate` | Validate a contract (datacontract-cli) |
+| `POST` | `/contracts/validate` | Validate a contract against ODCS v3.1.0 |
 | `POST` | `/generate` | Stateless: generate from uploaded YAML |
 
 ### GitHub PR Automation

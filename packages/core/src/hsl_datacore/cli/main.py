@@ -7,7 +7,7 @@ from rich.console import Console
 from rich.rule import Rule
 from rich.table import Table
 
-from hsl_datacore.contracts.loader import load_contract, validate_contract
+from hsl_datacore.contracts.loader import ContractError, load_contract, validate_contract
 from hsl_datacore.contracts.models import Contract
 from hsl_datacore.io.filesystem import write_artifacts
 from hsl_datacore.registry import available_generators, build_artifacts
@@ -24,9 +24,18 @@ def main() -> None:
     # even while `generate` is the only command.
 
 
+def _print_errors(errors: list[str]) -> None:
+    for err in errors:
+        err_console.print(f"  [red]•[/] {err}")
+
+
 def _load_safe(contract_path: Path) -> Contract:
     try:
         return load_contract(contract_path)
+    except ContractError as e:
+        err_console.print(f"[bold red]Invalid contract[/] {contract_path.name}:")
+        _print_errors(e.errors)
+        raise typer.Exit(code=1) from None
     except Exception as e:
         err_console.print(f"[bold red]Error parsing[/] {contract_path.name}: {e}")
         raise typer.Exit(code=1) from None
@@ -40,14 +49,14 @@ def _print_verbose(contract_obj: Contract) -> None:
     details.add_row("name", contract_obj.name)
     details.add_row("status", contract_obj.status)
     details.add_row("owner", contract_obj.owner)
-    details.add_row("layer", contract_obj.x_hsl.layer)
-    details.add_row("materialization", contract_obj.x_hsl.materialization)
-    details.add_row("dbt_schema", contract_obj.x_hsl.dbt_schema)
-    details.add_row("schedule", contract_obj.x_hsl.schedule)
-    if contract_obj.x_hsl.freshness_sla_hours:
-        details.add_row("freshness_sla_hours", str(contract_obj.x_hsl.freshness_sla_hours))
-    if contract_obj.x_hsl.partition_by:
-        details.add_row("partition_by", contract_obj.x_hsl.partition_by)
+    details.add_row("layer", contract_obj.settings.layer)
+    details.add_row("materialization", contract_obj.settings.materialization)
+    details.add_row("dbt_schema", contract_obj.settings.dbt_schema)
+    details.add_row("schedule", contract_obj.settings.schedule)
+    if contract_obj.settings.freshness_sla_hours:
+        details.add_row("freshness_sla_hours", str(contract_obj.settings.freshness_sla_hours))
+    if contract_obj.settings.partition_by:
+        details.add_row("partition_by", contract_obj.settings.partition_by)
     details.add_row("tags", ", ".join(contract_obj.tags))
     console.print(details)
 
@@ -91,31 +100,29 @@ def generate(
         contract_files = [contract_path]
 
     out_path = Path(output)
+    any_invalid = False
 
     for contract_file in contract_files:
         if len(contract_files) > 1:
             console.print(Rule(f"[dim]{contract_file.name}[/]"))
 
+        # ── validate-only ─────────────────────────────────────────────
+        if validate_only:
+            passed, errors = validate_contract(contract_file)
+            if passed:
+                console.print(f"[bold green]✓[/] [bold]{contract_file.name}[/] is valid")
+            else:
+                any_invalid = True
+                console.print(f"[bold red]✗[/] [bold]{contract_file.name}[/] failed validation:")
+                _print_errors(errors)
+            if passed and verbose:
+                _print_verbose(load_contract(contract_file))
+            continue
+
         contract_obj = _load_safe(contract_file)
 
         if verbose:
             _print_verbose(contract_obj)
-
-        # ── validate-only ─────────────────────────────────────────────
-        if validate_only:
-            try:
-                passed, errors = validate_contract(contract_file)
-            except RuntimeError as e:
-                err_console.print(f"[bold yellow]Warning:[/] {e}")
-                raise typer.Exit(code=2) from None
-
-            if passed:
-                console.print(f"[bold green]✓[/] [bold]{contract_file.name}[/] is valid")
-            else:
-                console.print(f"[bold red]✗[/] [bold]{contract_file.name}[/] failed validation:")
-                for err in errors:
-                    console.print(f"  [red]•[/] {err}")
-            continue
 
         # ── dry-run ───────────────────────────────────────────────────
         if dry_run:
@@ -135,3 +142,6 @@ def generate(
             table.add_row(f.artifact_type, str(f.path))
         console.print(f"\n[bold green]✓[/] Generated [bold]{contract_obj.dataset_name}[/]\n")
         console.print(table)
+
+    if any_invalid:
+        raise typer.Exit(code=1)

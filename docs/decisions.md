@@ -14,6 +14,8 @@
 | 2026-10-18 | First proof uses a generic ERP sales package, not SIFEN | SIFEN e-invoicing is an unconfirmed idea |
 | 2026-10-18 | Minimum Python 3.10 | 3.9 is EOL; `datacontract-cli` requires 3.10 |
 | 2026-10-18 | Contracts must validate against the official ODCS v3.1.0 JSON Schema; HSL extensions go in `customProperties` | Current contracts fail ODCS validation; staying on the standard is the point of using ODCS |
+| 2026-10-18 | Reserved customProperty names are unprefixed camelCase (`layer`, `dbtSchema`, `pii`, …), not `hsl.*` | Contracts are shown to clients (dictionary, PII inventory) — plain names read better and match ODCS style; the brand prefix carries no meaning. Other names stay free for clients |
+| 2026-10-18 | Validate with the bundled ODCS JSON Schema instead of `datacontract-cli` | Works offline and in Docker with one small dependency (`jsonschema`) |
 
 ## Open
 

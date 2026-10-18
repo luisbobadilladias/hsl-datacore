@@ -26,7 +26,7 @@ def test_sql_contains_columns():
     assert contract.dataset_name in sql
 
 
-def test_sql_config_uses_x_hsl_fields():
+def test_sql_config_uses_settings():
     contract = _load("customers_orders.yml")
     sql = generate_dbt_model_sql(contract)
     assert "materialized='view'" in sql
@@ -97,5 +97,30 @@ def test_sources_yaml_declares_source_used_by_model():
     contract = _load("customers_orders.yml")
     parsed = yaml.safe_load(generate_dbt_sources_yaml(contract))
     source = parsed["sources"][0]
-    assert source["name"] == contract.x_hsl.layer
+    assert source["name"] == contract.settings.layer
     assert source["tables"][0]["name"] == contract.dataset_name
+
+
+def test_users_postgres_tests_from_unique_and_valid_values():
+    parsed = yaml.safe_load(generate_dbt_schema_yaml(_load("users_postgres.yml")))
+    cols = {c["name"]: c.get("tests", []) for c in parsed["models"][0]["columns"]}
+    assert cols["email"] == ["not_null", "unique"]
+    assert cols["account_status"][0] == "not_null"
+    assert cols["account_status"][1]["accepted_values"]["values"] == ["active", "inactive", "suspended", "deleted"]
+
+
+def test_primary_key_and_zero_rules_map_to_tests():
+    from hsl_datacore.contracts.models import ODCSProperty
+    from hsl_datacore.generators.dbt import _tests_for_property
+
+    assert _tests_for_property(ODCSProperty(name="id", primaryKey=True)) == ["not_null", "unique"]
+    prop = ODCSProperty(
+        name="code",
+        quality=[
+            {"type": "library", "metric": "nullValues", "mustBe": 0},
+            {"type": "library", "metric": "duplicateValues", "mustBe": 0},
+        ],
+    )
+    assert _tests_for_property(prop) == ["not_null", "unique"]
+    lenient = ODCSProperty(name="code", quality=[{"type": "library", "metric": "nullValues", "mustBe": 5}])
+    assert _tests_for_property(lenient) == []

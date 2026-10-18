@@ -100,7 +100,7 @@ default_args = {{
 
 {ingest_fn}with DAG(
     dag_id="{contract.dataset_name}_ingestion",
-    schedule="{contract.x_hsl.schedule}",
+    schedule="{contract.settings.schedule}",
     start_date=datetime(2024, 1, 1),
     catchup=False,
     max_active_runs=1,

@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from hsl_datacore.contracts.loader import load_contract
-from hsl_datacore.contracts.models import Contract, HSLExtensions, ODCSObject, ODCSProperty, ODCSServer
 from hsl_datacore.generators.airflow import generate_airflow_dag
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -11,29 +10,13 @@ def _load(filename: str):
     return load_contract(BASE_DIR / "examples" / "contracts" / filename)
 
 
-def _make_contract(source_type: str, source_location: str, **kwargs) -> Contract:
-    return Contract(
-        apiVersion="3.1.0",
-        kind="DataContract",
-        id=f"urn:datacontract:test:{source_type}",
-        status="active",
-        name=f"{source_type}_test",
-        owner="data_team",
-        servers={"source": ODCSServer(type=source_type, location=source_location)},
-        schema=[ODCSObject(name=f"{source_type}_test", properties=[
-            ODCSProperty(name="id", type="string", required=True)
-        ])],
-        x_hsl=HSLExtensions(schedule="0 2 * * *", **kwargs),
-    )
-
-
 def test_dag_id_matches_dataset_name():
     contract = _load("customers_orders.yml")
     dag = generate_airflow_dag(contract)
     assert 'dag_id="customers_orders_ingestion"' in dag
 
 
-def test_schedule_comes_from_x_hsl():
+def test_schedule_comes_from_settings():
     contract = _load("customers_orders.yml")
     dag = generate_airflow_dag(contract)
     assert 'schedule="0 3 * * *"' in dag
@@ -79,16 +62,16 @@ def test_s3_uses_python_operator():
 
 
 def test_postgres_uses_postgres_operator():
-    contract = _make_contract("postgres", "db://prod/orders")
+    contract = _load("users_postgres.yml")  # server type: postgres (host/port/database/schema)
     dag = generate_airflow_dag(contract)
     assert "PostgresOperator" in dag
     assert "postgres_conn_id" in dag
-    assert "db://prod/orders" in dag
+    assert "prod-db.internal:5432/app.public" in dag
 
 
 def test_kinesis_uses_python_operator():
-    contract = _make_contract("kinesis", "arn:aws:kinesis:us-east-1:123:stream/events")
+    contract = _load("events_kinesis.yml")  # server type: kinesis, stream ARN in customProperties
     dag = generate_airflow_dag(contract)
     assert "PythonOperator" in dag
     assert "python_callable=_ingest" in dag
-    assert "arn:aws:kinesis:us-east-1:123:stream/events" in dag
+    assert "arn:aws:kinesis:us-east-1:123456789:stream/user-events" in dag

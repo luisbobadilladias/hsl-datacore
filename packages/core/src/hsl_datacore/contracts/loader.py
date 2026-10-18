@@ -1,42 +1,69 @@
 # src/hsl_datacore/contracts/loader.py
+import json
+from functools import cache
+from importlib.resources import files
 from pathlib import Path
+from typing import Any
 
 import yaml
+from jsonschema import Draft201909Validator
+from pydantic import ValidationError
 
 from .models import Contract
 
+ODCS_SCHEMA_FILE = "odcs-json-schema-v3.1.0.json"
+
+
+class ContractError(ValueError):
+    """A contract is not valid ODCS v3.1.0, or its hsl-datacore settings are invalid."""
+
+    def __init__(self, source: str, errors: list[str]):
+        self.errors = errors
+        super().__init__(f"{source}: " + "; ".join(errors))
+
+
+@cache
+def _validator() -> Draft201909Validator:
+    schema = json.loads(files("hsl_datacore.contracts").joinpath("schema", ODCS_SCHEMA_FILE).read_text())
+    return Draft201909Validator(schema)
+
+
+def _schema_errors(data: Any) -> list[str]:
+    if not isinstance(data, dict):
+        return ["contract must be a YAML mapping"]
+    errors = sorted(_validator().iter_errors(data), key=lambda e: list(e.absolute_path))
+    return [f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}" for e in errors]
+
+
+def parse_contract(data: Any, source: str = "<contract>") -> Contract:
+    """Validate parsed YAML against the ODCS v3.1.0 JSON Schema and build a Contract."""
+    errors = _schema_errors(data)
+    if errors:
+        raise ContractError(source, errors)
+    try:
+        return Contract.model_validate(data)
+    except ValidationError as e:
+        errors = [f"{'/'.join(map(str, err['loc'])) or '<root>'}: {err['msg']}" for err in e.errors()]
+        raise ContractError(source, errors) from None
+
 
 def load_contract(path: str | Path) -> Contract:
-    """Parse an ODCS v3.1.0 YAML file into a Contract model."""
+    """Parse an ODCS v3.1.0 YAML file into a Contract model. Raises ContractError if invalid."""
     path = Path(path)
-    data = yaml.safe_load(path.read_text())
-    return Contract(**data)
+    return parse_contract(yaml.safe_load(path.read_text()), source=path.name)
 
 
 def validate_contract(path: str | Path) -> tuple[bool, list[str]]:
     """
-    Validate an ODCS contract file using datacontract-cli.
+    Validate an ODCS contract file against the ODCS v3.1.0 JSON Schema
+    and hsl-datacore's settings.
 
     Returns (passed, list_of_error_messages).
-
-    Requirements:
-        pip install 'datacontract-cli[all]'
-        Python >= 3.10
     """
     try:
-        from datacontract.data_contract import DataContract
-    except ImportError:
-        raise RuntimeError(
-            "datacontract-cli is required for validation.\n"
-            "Install with: pip install 'datacontract-cli[all]'\n"
-            "Note: requires Python 3.10+"
-        ) from None
-
-    dc = DataContract(data_contract_file=str(path))
-    run = dc.lint()
-    errors = [
-        check.reason
-        for check in run.checks
-        if not check.passed and check.reason
-    ]
-    return run.has_passed(), errors
+        load_contract(path)
+    except ContractError as e:
+        return False, e.errors
+    except yaml.YAMLError as e:
+        return False, [f"invalid YAML: {e}"]
+    return True, []

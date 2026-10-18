@@ -28,7 +28,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done
 - [x] CLI `--target/-t` selects generators (e.g. dbt only)
 - Output still byte-identical to step 0. Artifact order is now by generator name (Airflow DAG listed first).
 
-### 3. Contract model: valid ODCS v3.1.0 `[ ]`
+### 3. Contract model: valid ODCS v3.1.0 `[~]`
 
 Validating the five example contracts against the official ODCS v3.1.0 JSON Schema (`additionalProperties: false` at the top level) gives 14–21 errors each. The current format is ODCS-like, not ODCS. Required changes:
 
@@ -45,12 +45,14 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 | property `enum: […]` | quality rule `{type: library, metric: invalidValues, arguments: {validValues: […]}, mustBe: 0}` |
 | `quality: [{type: unique}]` | property `unique: true` (or `metric: duplicateValues`) |
 
-- [ ] Vendor the ODCS v3.1.0 JSON Schema and add a test that every example/package contract validates
-- [ ] Rewrite `Contract` model to the real ODCS shape; keep a legacy loader that upgrades the old format (with a deprecation warning) so existing contracts keep working
-- [ ] Map `unique: true`, `invalidValues`, `duplicateValues`, `nullValues` to dbt tests
-- [ ] PII attributes per column (ODCS `classification` + `customProperties`)
-- [ ] Use column `type` in generated models
+- [x] Vendor the ODCS v3.1.0 JSON Schema; every contract is validated on load, and a test checks every example
+- [x] Rewrite `Contract` model to the real ODCS shape. No legacy loader: there were no contracts in the old format besides the examples, which were converted
+- [x] hsl-datacore settings moved from `x_hsl` to reserved, unprefixed `customProperties` (`layer`, `materialization`, `dbtSchema`, `schedule`, `freshnessSlaHours`, `partitionBy`); unknown custom properties are ignored
+- [x] Map `required`/`primaryKey`/`nullValues`, `invalidValues`+`validValues`, `unique`/`primaryKey`/`duplicateValues` to dbt tests
+- [x] PII attributes per column (ODCS `classification` + `pii` customProperty: category, access, retention, purpose)
+- [x] `--validate-only` and `POST /contracts/validate` use the bundled schema (no `datacontract-cli` needed); CLI exits 1 on invalid contracts
 - [ ] `hsl docs`: data dictionary + PII inventory
+- Moved to step 5: use column `logicalType` in generated models (casts are warehouse-specific)
 
 ### 4. Client config `[ ]`
 - [ ] `ClientConfig` model (Pydantic)
@@ -58,6 +60,7 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 - [ ] Move `schedule` and `dbt_schema` from contracts to client config; old contracts keep working with a deprecation warning
 
 ### 5. Warehouse + secrets `[ ]`
+- [ ] Use column `logicalType` in generated models (casts via the warehouse adapter)
 - [ ] Postgres warehouse adapter (dbt target + dlt destination + schema naming)
 - [ ] `SecretsProvider` interface; env provider for dev; 1Password or Doppler provider (decision needed)
 

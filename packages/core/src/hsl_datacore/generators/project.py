@@ -7,9 +7,9 @@ from hsl_datacore.contracts.models import Contract
 
 
 def generate_dbt_project_yml(contract: Contract) -> str:
-    schema = contract.x_hsl.dbt_schema
-    layer = contract.x_hsl.layer
-    mat = contract.x_hsl.materialization
+    schema = contract.settings.dbt_schema
+    layer = contract.settings.layer
+    mat = contract.settings.materialization
     return f"""\
 name: '{schema}'
 version: '1.0.0'
@@ -38,7 +38,7 @@ models:
 
 
 def generate_profiles_yml(contract: Contract) -> str:
-    schema = contract.x_hsl.dbt_schema
+    schema = contract.settings.dbt_schema
     return f"""\
 # profiles.yml — place this in ~/.dbt/ or set DBT_PROFILES_DIR
 {schema}:

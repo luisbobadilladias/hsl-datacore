@@ -24,7 +24,7 @@ Any scheduler (cron, GitHub Actions, Dagster, Airflow) just invokes `hsl run`. O
 
 | Concern | Tool | Notes |
 |---|---|---|
-| Contracts | ODCS v3.1.0 + `datacontract-cli` | Backbone; unchanged |
+| Contracts | ODCS v3.1.0, validated against the bundled official JSON Schema | Backbone; `datacontract-cli` optional later for testing against live data |
 | Ingestion | dlt | Python library, runs in-process; Airbyte is too heavy for a small VM |
 | Transformation | dbt-core (`dbt-postgres`, `dbt-bigquery`) | Model packages are dbt packages |
 | Warehouse | Postgres (`small`), BigQuery (`managed`) | |
@@ -143,7 +143,7 @@ serving:
 ## Contracts
 
 - Contracts describe data only. Deployment concerns (`schedule`, schema names) move to the client config.
-- Contracts must validate against the official ODCS v3.1.0 JSON Schema. HSL extensions live in ODCS `customProperties` (a top-level `x_hsl` key is rejected by the schema). See migration step 3 for the full mapping.
+- Contracts must validate against the official ODCS v3.1.0 JSON Schema. hsl-datacore settings live in ODCS `customProperties` with reserved, unprefixed camelCase names (`layer`, `materialization`, `dbtSchema`, `pii`, …; full list in the README). Other custom properties are kept and ignored.
 - Model packages ship **input contracts** (what the package expects) and **output contracts** (what it produces). A client satisfies inputs by mapping its sources in `client.yml`; the dbt plugin turns the mapping into `sources.yml` entries.
 
 ### PII attributes

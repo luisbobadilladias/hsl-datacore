@@ -48,5 +48,5 @@ POST http://localhost:8000/generate
 ## Future Work
 
 - Embed the Data Contract Editor as a component inside a custom Next.js / React app
-- Add HSL-specific UI for the `x_hsl` extension fields (layer, dbt_schema, materialization, schedule)
+- Add UI for hsl-datacore's reserved `customProperties` (layer, materialization, dbtSchema, schedule, column-level `pii`)
 - Connect generated artifacts preview directly in the UI

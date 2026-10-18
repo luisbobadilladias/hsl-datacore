@@ -2,53 +2,153 @@
 """
 ODCS v3.1.0 contract model.
 Spec: https://bitol-io.github.io/open-data-contract-standard/v3.1.0/
+
+Contracts are validated against the official JSON Schema before they reach this
+model (see loader.py), so the model only types the fields hsl-datacore uses and
+lets everything else through.
+
+hsl-datacore settings are ODCS customProperties with reserved names
+(see CONTRACT_SETTINGS and PROPERTY_PII); any other customProperties are kept
+but ignored, so clients can add their own.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+# ── reserved customProperties ──────────────────────────────────────────────
+
+# contract-level customProperty name → ContractSettings field
+CONTRACT_SETTINGS = {
+    "layer": "layer",
+    "materialization": "materialization",
+    "dbtSchema": "dbt_schema",
+    "schedule": "schedule",
+    "freshnessSlaHours": "freshness_sla_hours",
+    "partitionBy": "partition_by",
+}
+
+# property-level customProperty holding personal-data attributes
+PROPERTY_PII = "pii"
 
 
-class ODCSQuality(BaseModel):
-    """Per-property or model-level quality check."""
-    type: str           # e.g. "unique", "custom", "sql"
-    query: str | None = None
+class _ODCSModel(BaseModel):
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
 
 
-class ODCSProperty(BaseModel):
+class CustomProperty(_ODCSModel):
+    property: str
+    value: Any = None
+
+
+def _custom(props: list[CustomProperty], name: str) -> Any:
+    for p in props:
+        if p.property == name:
+            return p.value
+    return None
+
+
+class ODCSQuality(_ODCSModel):
+    """A quality rule. Only `type: library` metrics are mapped to dbt tests today."""
+    type: str = "library"           # library | sql | text | custom
+    metric: str | None = None       # nullValues | missingValues | invalidValues | duplicateValues | rowCount
+    arguments: dict[str, Any] = {}  # e.g. {validValues: [...]} for invalidValues
+    mustBe: Any = None
+    query: str | None = None        # type: sql
+
+
+class PIIAttributes(BaseModel):
+    """Personal-data attributes for one column (customProperty `pii`)."""
+    model_config = ConfigDict(extra="forbid")
+
+    category: str                   # identifier | contact | financial | health | …
+    access: Literal["public", "internal", "restricted"] = "restricted"
+    retention: str | None = None    # e.g. "5y", "18m"
+    purpose: str | None = None
+
+
+class ODCSProperty(_ODCSModel):
     """A column / field in an ODCS schema object."""
-    model_config = ConfigDict(extra="allow")
-
     name: str
-    type: str
+    logicalType: str | None = None   # string | date | timestamp | number | integer | boolean | object | array
+    physicalType: str | None = None
     description: str = ""
     required: bool = False
-    enum: list[str] | None = None        # → accepted_values dbt test
-    quality: list[ODCSQuality] = []         # e.g. [{type: unique}] → unique dbt test
+    unique: bool = False
+    primaryKey: bool = False
+    classification: str | None = None
+    quality: list[ODCSQuality] = []
+    customProperties: list[CustomProperty] = []
+
+    @property
+    def pii(self) -> PIIAttributes | None:
+        value = _custom(self.customProperties, PROPERTY_PII)
+        return PIIAttributes.model_validate(value) if value is not None else None
+
+    @property
+    def valid_values(self) -> list[Any] | None:
+        """Allowed values from an `invalidValues` rule with `validValues` (→ accepted_values)."""
+        for q in self.quality:
+            if q.metric == "invalidValues" and "validValues" in q.arguments:
+                return list(q.arguments["validValues"])
+        return None
+
+    def has_zero_rule(self, metric: str) -> bool:
+        """True if a library rule asserts `metric` must be 0 (e.g. nullValues, duplicateValues)."""
+        return any(q.metric == metric and q.mustBe == 0 for q in self.quality)
 
 
-class ODCSObject(BaseModel):
+class ODCSObject(_ODCSModel):
     """A table / document in an ODCS schema."""
     name: str
-    type: str = "table"
+    physicalType: str = "table"
     description: str = ""
     properties: list[ODCSProperty] = []
 
 
-class ODCSServer(BaseModel):
-    """Infrastructure / source configuration."""
-    model_config = ConfigDict(extra="allow")  # allow non-standard fields
-
+class ODCSServer(_ODCSModel):
+    """Infrastructure / source configuration; type-specific fields (location, host, …) are extras."""
+    server: str
     type: str       # s3, postgres, kinesis, bigquery, …
-    location: str   # path, connection string, stream ARN, …
+    description: str = ""
+    customProperties: list[CustomProperty] = []
+
+    @property
+    def location(self) -> str:
+        """Human-readable pointer to the data, whatever the server type."""
+        extra = self.model_extra or {}
+        if "location" in extra:
+            return str(extra["location"])
+        if "host" in extra:
+            return f"{extra['host']}:{extra.get('port', '')}/{extra.get('database', '')}.{extra.get('schema', '')}"
+        stream = _custom(self.customProperties, "stream")
+        if stream:
+            return str(stream)
+        return self.description
 
 
-class HSLExtensions(BaseModel):
-    """
-    HSL-specific fields not covered by ODCS.
-    Stored under the x_hsl key in the contract YAML.
-    """
+class ODCSDescription(_ODCSModel):
+    purpose: str = ""
+    usage: str = ""
+    limitations: str = ""
+
+
+class TeamMember(_ODCSModel):
+    username: str
+    name: str = ""
+    role: str = ""
+
+
+class Team(_ODCSModel):
+    name: str = ""
+    members: list[TeamMember] = []
+
+
+class ContractSettings(BaseModel):
+    """hsl-datacore settings, read from reserved contract-level customProperties."""
+    model_config = ConfigDict(extra="forbid")
+
     layer: Literal["raw", "staging", "intermediate", "mart"] = "staging"
     dbt_schema: str = "analytics"
     materialization: Literal["view", "table", "incremental"] = "view"
@@ -59,27 +159,51 @@ class HSLExtensions(BaseModel):
     partition_by: str | None = None
 
 
-class Contract(BaseModel):
+class Contract(_ODCSModel):
     """
     ODCS v3.1.0 data contract.
-    Required: apiVersion, kind, id, status.
+    Required: apiVersion, kind, id, version, status.
     """
-    model_config = ConfigDict(populate_by_name=True)
-
     apiVersion: str
     kind: Literal["DataContract"]
     id: str
-    status: Literal["proposed", "draft", "active", "deprecated", "retired"]
+    version: str
+    status: str
     name: str
-    description: str = ""
-    owner: str = ""
-    owners: list[str] = []   # additional owners beyond the primary owner field
+    description: ODCSDescription = Field(default_factory=ODCSDescription)
+    team: Team = Field(default_factory=Team)
     tags: list[str] = []
-    servers: dict[str, ODCSServer] = {}
+    servers: list[ODCSServer] = []
     schema_: list[ODCSObject] = Field(default=[], alias="schema")
-    x_hsl: HSLExtensions = Field(default_factory=HSLExtensions)
+    customProperties: list[CustomProperty] = []
+    settings: ContractSettings = Field(default_factory=ContractSettings, exclude=True)
+
+    @model_validator(mode="after")
+    def _read_settings(self) -> Contract:
+        values = {
+            field: p.value
+            for p in self.customProperties
+            if (field := CONTRACT_SETTINGS.get(p.property)) is not None
+        }
+        try:
+            self.settings = ContractSettings(**values)
+        except ValidationError as e:
+            reverse = {v: k for k, v in CONTRACT_SETTINGS.items()}
+            problems = "; ".join(
+                f"customProperties.{reverse.get(str(err['loc'][0]), err['loc'][0])}: {err['msg']}" for err in e.errors()
+            )
+            raise ValueError(f"Invalid hsl-datacore setting — {problems}") from None
+        return self
 
     # ── convenience helpers used by generators ─────────────────────────
+
+    @property
+    def owner(self) -> str:
+        return self.team.name
+
+    @property
+    def purpose(self) -> str:
+        return self.description.purpose
 
     @property
     def dataset_name(self) -> str:
@@ -94,6 +218,4 @@ class Contract(BaseModel):
 
     @property
     def primary_server(self) -> ODCSServer | None:
-        if self.servers:
-            return next(iter(self.servers.values()))
-        return None
+        return self.servers[0] if self.servers else None

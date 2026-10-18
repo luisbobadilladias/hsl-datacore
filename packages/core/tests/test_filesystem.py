@@ -23,7 +23,7 @@ def test_write_project_files_correct_paths(tmp_path):
     contract = _load("customers_orders.yml")
     written = write_project_files(contract, tmp_path)
     paths = {f.artifact_type: f.path for f in written}
-    layer = contract.x_hsl.layer
+    layer = contract.settings.layer
     name = contract.dataset_name
 
     assert paths["dbt model SQL"] == tmp_path / "dbt" / "models" / layer / f"{name}.sql"
@@ -59,8 +59,8 @@ def test_full_project_dbt_project_yml_content(tmp_path):
     contract = _load("customers_orders.yml")
     write_project_files(contract, tmp_path, full_project=True)
     content = (tmp_path / "dbt" / "dbt_project.yml").read_text()
-    assert contract.x_hsl.dbt_schema in content
-    assert contract.x_hsl.materialization in content
+    assert contract.settings.dbt_schema in content
+    assert contract.settings.materialization in content
 
 
 def test_write_multiple_contracts_same_output(tmp_path):

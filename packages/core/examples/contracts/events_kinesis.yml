@@ -1,51 +1,69 @@
-apiVersion: 3.1.0
+apiVersion: v3.1.0
 kind: DataContract
-id: urn:datacontract:raw:events_kinesis
+id: "urn:datacontract:raw:events_kinesis"
+version: 1.0.0
 status: active
 name: events_kinesis
-description: Real-time user events from Kinesis stream
-owner: platform_team
+description:
+  purpose: Real-time user events from Kinesis stream
+team:
+  name: platform_team
 tags:
-  - raw
-  - events
-  - streaming
-
-x_hsl:
-  layer: raw
-  dbt_schema: analytics_raw
-  materialization: incremental
-  schedule: "@continuous"
-  freshness_sla_hours: 1
-  partition_by: event_date
-
+- raw
+- events
+- streaming
+customProperties:
+- property: layer
+  value: raw
+- property: dbtSchema
+  value: analytics_raw
+- property: materialization
+  value: incremental
+- property: schedule
+  value: "@continuous"
+- property: freshnessSlaHours
+  value: 1
+- property: partitionBy
+  value: event_date
 servers:
-  source:
-    type: kinesis
-    location: arn:aws:kinesis:us-east-1:123456789:stream/user-events
-
+- server: source
+  type: kinesis
+  region: us-east-1
+  format: json
+  customProperties:
+  - property: stream
+    value: "arn:aws:kinesis:us-east-1:123456789:stream/user-events"
 schema:
-  - name: events_kinesis
-    type: table
-    properties:
-      - name: event_id
-        type: string
-        required: true
-        quality:
-          - type: unique
-      - name: user_id
-        type: string
-        required: true
-      - name: event_type
-        type: string
-        required: true
-        enum: [page_view, click, purchase, signup, logout]
-      - name: event_date
-        type: date
-        required: true
-      - name: event_timestamp
-        type: timestamp
-        required: true
-      - name: properties
-        type: string
-        required: false
-        description: JSON blob of event-specific properties
+- name: events_kinesis
+  physicalType: table
+  properties:
+  - name: event_id
+    logicalType: string
+    required: true
+    unique: true
+  - name: user_id
+    logicalType: string
+    required: true
+  - name: event_type
+    logicalType: string
+    required: true
+    quality:
+    - type: library
+      metric: invalidValues
+      mustBe: 0
+      arguments:
+        validValues:
+        - page_view
+        - click
+        - purchase
+        - signup
+        - logout
+  - name: event_date
+    logicalType: date
+    required: true
+  - name: event_timestamp
+    logicalType: timestamp
+    required: true
+  - name: properties
+    logicalType: string
+    description: JSON blob of event-specific properties

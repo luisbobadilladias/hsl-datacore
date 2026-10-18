@@ -216,3 +216,31 @@ def test_openapi_version_matches_package(client: TestClient):
     from importlib.metadata import version
 
     assert client.get("/openapi.json").json()["info"]["version"] == version("hsl-datacore-api")
+
+
+# ── validate (built-in ODCS schema) ──────────────────────────────────────────
+
+def test_validate_valid_contract(client: TestClient):
+    r = _upload(client, CUSTOMERS_ORDERS_YML, "/contracts/validate")
+    assert r.status_code == 200
+    assert r.json() == {"valid": True, "errors": []}
+
+
+def test_validate_invalid_contract_lists_errors(client: TestClient):
+    r = client.post(
+        "/contracts/validate",
+        files={"file": ("bad.yml", b"apiVersion: 3.1.0\nkind: DataContract\n", "application/x-yaml")},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["valid"] is False
+    assert any("version" in e for e in body["errors"])
+
+
+def test_generate_invalid_contract_returns_422_with_errors(client: TestClient):
+    r = client.post(
+        "/generate/",
+        files={"file": ("bad.yml", b"apiVersion: v3.1.0\nkind: DataContract\n", "application/x-yaml")},
+    )
+    assert r.status_code == 422
+    assert r.json()["detail"]["errors"]

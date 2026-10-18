@@ -21,7 +21,7 @@ class DbtGenerator:
 
     def generate(self, contract: Contract, ctx: GenerateContext) -> list[Artifact]:
         name = contract.dataset_name
-        models = PurePosixPath("dbt", "models", contract.x_hsl.layer)
+        models = PurePosixPath("dbt", "models", contract.settings.layer)
 
         artifacts = [
             Artifact(models / f"{name}.sql", generate_dbt_model_sql(contract), DBT_MODEL_SQL),
@@ -48,21 +48,21 @@ class DbtGenerator:
 def _tests_for_property(prop: ODCSProperty) -> list[str | dict[str, Any]]:
     """
     Derive dbt tests from an ODCS property's attributes:
-      required: true          → not_null
-      enum: [...]             → accepted_values
-      quality: [{type: unique}] → unique
+      required: true | primaryKey: true | {metric: nullValues, mustBe: 0}           → not_null
+      {metric: invalidValues, arguments: {validValues: [...]}}                      → accepted_values
+      unique: true | primaryKey: true | {metric: duplicateValues, mustBe: 0}        → unique
     """
     tests: list[str | dict[str, Any]] = []
 
-    if prop.required:
+    if prop.required or prop.primaryKey or prop.has_zero_rule("nullValues"):
         tests.append("not_null")
 
-    if prop.enum:
-        tests.append({"accepted_values": {"values": prop.enum}})
+    valid_values = prop.valid_values
+    if valid_values:
+        tests.append({"accepted_values": {"values": valid_values}})
 
-    for q in prop.quality:
-        if q.type == "unique":
-            tests.append("unique")
+    if prop.unique or prop.primaryKey or prop.has_zero_rule("duplicateValues"):
+        tests.append("unique")
 
     return tests
 
@@ -71,13 +71,13 @@ def generate_dbt_model_sql(contract: Contract) -> str:
     obj = contract.primary_object
     cols = ",\n    ".join([p.name for p in obj.properties]) if obj else ""
     return f"""{{{{ config(
-    materialized='{contract.x_hsl.materialization}',
-    schema='{contract.x_hsl.dbt_schema}'
+    materialized='{contract.settings.materialization}',
+    schema='{contract.settings.dbt_schema}'
 ) }}}}
 
 SELECT
     {cols}
-FROM {{{{ source('{contract.x_hsl.layer}', '{contract.dataset_name}') }}}}
+FROM {{{{ source('{contract.settings.layer}', '{contract.dataset_name}') }}}}
 """
 
 
@@ -87,10 +87,10 @@ def generate_dbt_sources_yaml(contract: Contract) -> str:
     lines.append("version: 2")
     lines.append("")
     lines.append("sources:")
-    lines.append(f"  - name: {contract.x_hsl.layer}")
+    lines.append(f"  - name: {contract.settings.layer}")
     lines.append("    tables:")
     lines.append(f"      - name: {contract.dataset_name}")
-    lines.append(f'        description: "{contract.description}"')
+    lines.append(f'        description: "{contract.purpose}"')
     return "\n".join(lines) + "\n"
 
 

@@ -1,40 +1,42 @@
-apiVersion: 3.1.0
+apiVersion: v3.1.0
 kind: DataContract
-id: urn:datacontract:staging:customers_orders
+id: "urn:datacontract:staging:customers_orders"
+version: 1.0.0
 status: active
 name: customers_orders
-description: Customer order records from raw S3 CSV source
-owner: data_team
+description:
+  purpose: Customer order records from raw S3 CSV source
+team:
+  name: data_team
 tags:
-  - staging
-  - finance
-
-x_hsl:
-  layer: staging
-  dbt_schema: analytics_staging
-  materialization: view
-  schedule: "0 3 * * *"
-
+- staging
+- finance
+customProperties:
+- property: layer
+  value: staging
+- property: dbtSchema
+  value: analytics_staging
+- property: materialization
+  value: view
+- property: schedule
+  value: "0 3 * * *"
 servers:
-  source:
-    type: s3
-    location: s3://company-raw/customers/orders.csv
-
+- server: source
+  type: s3
+  location: "s3://company-raw/customers/orders.csv"
 schema:
-  - name: customers_orders
-    type: table
-    properties:
-      - name: customer_id
-        type: string
-        required: true
-      - name: order_id
-        type: string
-        required: true
-        quality:
-          - type: unique
-      - name: order_date
-        type: date
-        required: true
-      - name: total_amount
-        type: number
-        required: false
+- name: customers_orders
+  physicalType: table
+  properties:
+  - name: customer_id
+    logicalType: string
+    required: true
+  - name: order_id
+    logicalType: string
+    required: true
+    unique: true
+  - name: order_date
+    logicalType: date
+    required: true
+  - name: total_amount
+    logicalType: number

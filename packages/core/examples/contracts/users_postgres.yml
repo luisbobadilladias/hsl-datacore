@@ -1,54 +1,87 @@
-apiVersion: 3.1.0
+apiVersion: v3.1.0
 kind: DataContract
-id: urn:datacontract:staging:users_postgres
+id: "urn:datacontract:staging:users_postgres"
+version: 1.0.0
 status: active
 name: users_postgres
-description: User records extracted from production Postgres database
-owner: data_team
-owners:
-  - data_team
-  - backend_team
+description:
+  purpose: User records extracted from production Postgres database
+team:
+  name: data_team
+  members:
+  - username: data_team
+    role: owner
+  - username: backend_team
+    role: owner
 tags:
-  - staging
-  - users
-  - pii
-
-x_hsl:
-  layer: staging
-  dbt_schema: analytics_staging
-  materialization: table
-  schedule: "0 2 * * *"
-  freshness_sla_hours: 24
-
+- staging
+- users
+- pii
+customProperties:
+- property: layer
+  value: staging
+- property: dbtSchema
+  value: analytics_staging
+- property: materialization
+  value: table
+- property: schedule
+  value: "0 2 * * *"
+- property: freshnessSlaHours
+  value: 24
 servers:
-  source:
-    type: postgres
-    location: postgresql://prod-db.internal:5432/app
-
+- server: source
+  type: postgres
+  host: prod-db.internal
+  port: 5432
+  database: app
+  schema: public
 schema:
-  - name: users_postgres
-    type: table
-    properties:
-      - name: user_id
-        type: string
-        required: true
-        quality:
-          - type: unique
-      - name: email
-        type: string
-        required: true
-        quality:
-          - type: unique
-      - name: full_name
-        type: string
-        required: true
-      - name: account_status
-        type: string
-        required: true
-        enum: [active, inactive, suspended, deleted]
-      - name: created_at
-        type: timestamp
-        required: true
-      - name: updated_at
-        type: timestamp
-        required: true
+- name: users_postgres
+  physicalType: table
+  properties:
+  - name: user_id
+    logicalType: string
+    required: true
+    unique: true
+  - name: email
+    logicalType: string
+    required: true
+    unique: true
+    classification: restricted
+    customProperties:
+    - property: pii
+      value:
+        category: contact
+        access: restricted
+        retention: 5y
+        purpose: account management
+  - name: full_name
+    logicalType: string
+    required: true
+    classification: restricted
+    customProperties:
+    - property: pii
+      value:
+        category: identifier
+        access: restricted
+        retention: 5y
+        purpose: account management
+  - name: account_status
+    logicalType: string
+    required: true
+    quality:
+    - type: library
+      metric: invalidValues
+      mustBe: 0
+      arguments:
+        validValues:
+        - active
+        - inactive
+        - suspended
+        - deleted
+  - name: created_at
+    logicalType: timestamp
+    required: true
+  - name: updated_at
+    logicalType: timestamp
+    required: true
