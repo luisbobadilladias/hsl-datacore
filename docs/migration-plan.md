@@ -6,13 +6,15 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done
 
 ## Steps
 
-### 0. Fix and harden `[ ]`
-- [ ] Remove the `{% raw %}` wrapper around `source()` in `generators/dbt.py`
-- [ ] Generate `sources.yml` so models compile
-- [ ] Remove unused `colorama` dependency
-- [ ] CI on GitHub Actions: pytest + ruff
-- [ ] Check whether top-level `x_hsl` passes ODCS schema validation; if not, plan the move to `customProperties`
-- [ ] Align FastAPI app version with package version
+### 0. Fix and harden `[x]`
+- [x] Remove the `{% raw %}` wrapper around `source()` in `generators/dbt.py`
+- [x] Generate `sources.yml` so models compile (verified with `dbt compile` on dbt-duckdb, now a CI job)
+- [x] Fix `hsl-datacore generate <path>`: Typer collapsed the single-command app, so the documented command failed
+- [x] Remove unused `colorama` dependency
+- [x] CI on GitHub Actions: ruff, pytest (Python 3.10 + 3.13), dbt compile of generated example project
+- [x] Raise `requires-python` to `>=3.10` (3.9 is EOL; `datacontract-cli` already needs 3.10)
+- [x] Check ODCS compliance → **the example contracts are not valid ODCS v3.1.0**, well beyond `x_hsl`. Findings and mapping in step 3.
+- [x] Align FastAPI app version with package version
 
 ### 1. Artifact output `[ ]`
 - [ ] Generators return `list[Artifact]`
@@ -24,8 +26,27 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done
 - [ ] dbt and Airflow generators registered as built-in plugins
 - [ ] CLI and API iterate the registry instead of importing generators
 
-### 3. Contract model `[ ]`
-- [ ] PII attributes per column
+### 3. Contract model: valid ODCS v3.1.0 `[ ]`
+
+Validating the five example contracts against the official ODCS v3.1.0 JSON Schema (`additionalProperties: false` at the top level) gives 14–21 errors each. The current format is ODCS-like, not ODCS. Required changes:
+
+| Current | ODCS v3.1.0 |
+|---|---|
+| `apiVersion: 3.1.0` | `apiVersion: v3.1.0` |
+| *(missing)* | `version: 1.0.0` (required) |
+| `description: "text"` | `description: {purpose: …, usage: …, limitations: …}` |
+| `owner`, `owners` | `team: {name: …, members: […]}` |
+| `x_hsl: {…}` | `customProperties: [{property: …, value: …}]` (contract level) |
+| `servers: {source: {type, location}}` (map) | `servers: [{server: source, type: s3, location: …}]` (list; fields depend on type) |
+| schema object `type: table` | `physicalType: table` |
+| property `type: string` | `logicalType: string` (+ optional `physicalType`) |
+| property `enum: […]` | quality rule `{type: library, metric: invalidValues, arguments: {validValues: […]}, mustBe: 0}` |
+| `quality: [{type: unique}]` | property `unique: true` (or `metric: duplicateValues`) |
+
+- [ ] Vendor the ODCS v3.1.0 JSON Schema and add a test that every example/package contract validates
+- [ ] Rewrite `Contract` model to the real ODCS shape; keep a legacy loader that upgrades the old format (with a deprecation warning) so existing contracts keep working
+- [ ] Map `unique: true`, `invalidValues`, `duplicateValues`, `nullValues` to dbt tests
+- [ ] PII attributes per column (ODCS `classification` + `customProperties`)
 - [ ] Use column `type` in generated models
 - [ ] `hsl docs`: data dictionary + PII inventory
 
@@ -61,6 +82,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done
 - [ ] Done when `new-client → add-source → validate → run` produces a working Metabase dashboard on one VM with no Python edits
 
 ### Later
+- dbt ≥ 1.10 warns that generic-test arguments (e.g. `accepted_values` `values`) should be nested under `arguments:`; switch once the minimum supported dbt version allows it
 - `managed` profile (BigQuery adapter, Dagster or Airflow plugin, Metabase or Superset)
 - Superset serving adapter
 - WhatsApp notifier

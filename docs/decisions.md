@@ -12,6 +12,8 @@
 | 2026-10-18 | BI: Metabase first, Superset later via adapter | Metabase OSS for `small`; tool-neutral `serving` views keep dashboards thin |
 | 2026-10-18 | Secrets: 1Password or Doppler, one vault/project per client | Managed, usable by non-engineers |
 | 2026-10-18 | First proof uses a generic ERP sales package, not SIFEN | SIFEN e-invoicing is an unconfirmed idea |
+| 2026-10-18 | Minimum Python 3.10 | 3.9 is EOL; `datacontract-cli` requires 3.10 |
+| 2026-10-18 | Contracts must validate against the official ODCS v3.1.0 JSON Schema; HSL extensions go in `customProperties` | Current contracts fail ODCS validation; staying on the standard is the point of using ODCS |
 
 ## Open
 

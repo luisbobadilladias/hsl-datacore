@@ -143,7 +143,7 @@ serving:
 ## Contracts
 
 - Contracts describe data only. Deployment concerns (`schedule`, schema names) move to the client config.
-- HSL extensions must stay ODCS-valid. If a top-level `x_hsl` key fails ODCS schema validation, it moves to ODCS `customProperties`.
+- Contracts must validate against the official ODCS v3.1.0 JSON Schema. HSL extensions live in ODCS `customProperties` (a top-level `x_hsl` key is rejected by the schema). See migration step 3 for the full mapping.
 - Model packages ship **input contracts** (what the package expects) and **output contracts** (what it produces). A client satisfies inputs by mapping its sources in `client.yml`; the dbt plugin turns the mapping into `sources.yml` entries.
 
 ### PII attributes

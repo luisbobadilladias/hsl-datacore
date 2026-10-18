@@ -1,6 +1,6 @@
 # Current State (v1.0.0)
 
-Snapshot of the codebase as of 2026-10-18. All 60 tests pass (44 core, 16 API).
+Snapshot of the codebase as of 2026-10-18, before the migration started. All 60 tests passed (44 core, 16 API). Items fixed since are marked *(fixed in step 0)*.
 
 ## How contracts flow today
 
@@ -33,14 +33,16 @@ Snapshot of the codebase as of 2026-10-18. All 60 tests pass (44 core, 16 API).
 - `profiles.yml` template: Postgres, `localhost`, `dbname: analytics`
 - Airflow: `postgres_conn_id="postgres_default"`, `start_date=datetime(2024, 1, 1)`, retries
 - API PR body links to a fixed GitHub URL
-- FastAPI app reports version `0.1.0` while the package is `1.0.0`
-- `colorama` is a declared dependency but unused
+- *(fixed in step 0)* FastAPI app reports version `0.1.0` while the package is `1.0.0`
+- *(fixed in step 0)* `colorama` is a declared dependency but unused
 
 ## Known bugs and gaps
 
-- **Generated dbt SQL doesn't compile:** `source()` is wrapped in `{% raw %}…{% endraw %}`, so dbt emits it literally. No `sources.yml` is generated either.
+- *(fixed in step 0)* **Generated dbt SQL doesn't compile:** `source()` is wrapped in `{% raw %}…{% endraw %}`, so dbt emits it literally. No `sources.yml` is generated either.
 - `freshness_sla_hours` and `partition_by` are parsed but unused; `incremental` produces no incremental logic; column `type` is ignored.
 - Airflow ingest tasks are stubs (`NotImplementedError` / SQL comment); no DAG runs dbt; `PostgresOperator` is deprecated.
 - Only the `unique` ODCS quality rule is mapped.
 - API: no auth, no contract versioning, `GET /contracts/{id}` doesn't return YAML, no migrations.
-- No CI, lint, or type checking.
+- *(fixed in step 0, except type checking)* No CI, lint, or type checking.
+- **Contracts are not valid ODCS v3.1.0** (found in step 0): wrong `apiVersion` format, missing `version`, string `description`, `owner`/`x_hsl` top-level keys, `servers` as a map, `type`/`enum` on properties. See migration step 3.
+- *(fixed in step 0)* `hsl-datacore generate <path>` failed: with one command Typer drops the subcommand name.
