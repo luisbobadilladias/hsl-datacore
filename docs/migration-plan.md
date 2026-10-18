@@ -16,10 +16,10 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done
 - [x] Check ODCS compliance → **the example contracts are not valid ODCS v3.1.0**, well beyond `x_hsl`. Findings and mapping in step 3.
 - [x] Align FastAPI app version with package version
 
-### 1. Artifact output `[ ]`
-- [ ] Generators return `list[Artifact]`
-- [ ] Filesystem writer, CLI `--dry-run`, and API PR endpoint consume artifacts (removes the triplicated path layout)
-- Output must be byte-identical to step 0.
+### 1. Artifact output `[x]`
+- [x] `artifacts.build_artifacts()` assembles generator output into `list[Artifact]` (relative path, content, type)
+- [x] Filesystem writer, CLI `--dry-run`, and both API generate endpoints + PR endpoint consume artifacts (removes the triplicated path layout)
+- [x] Output verified byte-identical to step 0 for all example contracts (with `--full-project`). `--dry-run` now also lists the scaffold `.gitkeep` files, matching what is written.
 
 ### 2. Plugin registry `[ ]`
 - [ ] Entry-point based registry in core

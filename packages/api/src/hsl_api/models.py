@@ -3,6 +3,16 @@ from datetime import datetime, timezone
 
 from sqlmodel import Field, SQLModel
 
+from hsl_datacore.artifacts import (
+    AIRFLOW_DAG,
+    DBT_MODEL_SQL,
+    DBT_SCHEMA_YAML,
+    DBT_SOURCES_YAML,
+    artifacts_by_type,
+    build_artifacts,
+)
+from hsl_datacore.contracts.models import Contract
+
 
 class ContractRecord(SQLModel, table=True):
     """Persisted ODCS contract — stored as raw YAML text."""
@@ -32,6 +42,17 @@ class GeneratedArtifacts(SQLModel):
     dbt_schema_yaml: str
     dbt_sources_yaml: str
     airflow_dag: str
+
+    @classmethod
+    def from_contract(cls, contract: Contract) -> "GeneratedArtifacts":
+        by_type = artifacts_by_type(build_artifacts(contract))
+        return cls(
+            dataset_name=contract.dataset_name,
+            dbt_model_sql=by_type[DBT_MODEL_SQL].content,
+            dbt_schema_yaml=by_type[DBT_SCHEMA_YAML].content,
+            dbt_sources_yaml=by_type[DBT_SOURCES_YAML].content,
+            airflow_dag=by_type[AIRFLOW_DAG].content,
+        )
 
 
 class PRRequest(SQLModel):

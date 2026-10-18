@@ -9,13 +9,8 @@ from sqlmodel import Session, select
 
 from hsl_api.database import get_session
 from hsl_api.models import ContractRecord, ContractSummary, GeneratedArtifacts, PRRequest, PRResponse
+from hsl_datacore.artifacts import build_artifacts
 from hsl_datacore.contracts.loader import load_contract, validate_contract
-from hsl_datacore.generators.airflow import generate_airflow_dag
-from hsl_datacore.generators.dbt import (
-    generate_dbt_model_sql,
-    generate_dbt_schema_yaml,
-    generate_dbt_sources_yaml,
-)
 
 router = APIRouter()
 
@@ -126,13 +121,7 @@ def generate_for_contract(contract_id: str, session: Session = Depends(get_sessi
     contract_obj, tmp_path = _parse_yaml_to_contract(record.yaml_content.encode())
     tmp_path.unlink(missing_ok=True)
 
-    return GeneratedArtifacts(
-        dataset_name=contract_obj.dataset_name,
-        dbt_model_sql=generate_dbt_model_sql(contract_obj),
-        dbt_schema_yaml=generate_dbt_schema_yaml(contract_obj),
-        dbt_sources_yaml=generate_dbt_sources_yaml(contract_obj),
-        airflow_dag=generate_airflow_dag(contract_obj),
-    )
+    return GeneratedArtifacts.from_contract(contract_obj)
 
 
 @router.post("/{contract_id}/pr", response_model=PRResponse)
@@ -172,20 +161,10 @@ def open_pull_request(
     contract_obj, tmp_path = _parse_yaml_to_contract(record.yaml_content.encode())
     tmp_path.unlink(missing_ok=True)
 
-    layer = contract_obj.x_hsl.layer
     name = contract_obj.dataset_name
-    sql = generate_dbt_model_sql(contract_obj)
-    schema_yaml = generate_dbt_schema_yaml(contract_obj)
-    sources_yaml = generate_dbt_sources_yaml(contract_obj)
-    dag = generate_airflow_dag(contract_obj)
 
     # ── file paths inside the target repo ────────────────────────────────────
-    files = {
-        f"dbt/models/{layer}/{name}.sql": sql,
-        f"dbt/models/{layer}/{name}_schema.yml": schema_yaml,
-        f"dbt/models/{layer}/{name}_sources.yml": sources_yaml,
-        f"airflow/dags/{name}_dag.py": dag,
-    }
+    files = {str(a.path): a.content for a in build_artifacts(contract_obj)}
 
     # ── GitHub operations ─────────────────────────────────────────────────────
     try:

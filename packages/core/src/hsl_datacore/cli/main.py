@@ -7,6 +7,7 @@ from rich.console import Console
 from rich.rule import Rule
 from rich.table import Table
 
+from hsl_datacore.artifacts import build_artifacts
 from hsl_datacore.contracts.loader import load_contract, validate_contract
 from hsl_datacore.contracts.models import Contract
 from hsl_datacore.io.filesystem import write_project_files
@@ -107,16 +108,9 @@ def generate(
 
         # ── dry-run ───────────────────────────────────────────────────
         if dry_run:
-            layer = contract_obj.x_hsl.layer
-            name = contract_obj.dataset_name
             table = Table("Artifact", "Path", box=box.ROUNDED, show_lines=False)
-            table.add_row("dbt model SQL",   str(out_path / "dbt" / "models" / layer / f"{name}.sql"))
-            table.add_row("dbt schema YAML", str(out_path / "dbt" / "models" / layer / f"{name}_schema.yml"))
-            table.add_row("dbt sources YAML", str(out_path / "dbt" / "models" / layer / f"{name}_sources.yml"))
-            table.add_row("Airflow DAG",     str(out_path / "airflow" / "dags" / f"{name}_dag.py"))
-            if full_project:
-                table.add_row("dbt_project.yml", str(out_path / "dbt" / "dbt_project.yml"))
-                table.add_row("profiles.yml",    str(out_path / "profiles.yml"))
+            for artifact in build_artifacts(contract_obj, full_project=full_project):
+                table.add_row(artifact.artifact_type, str(out_path / artifact.path))
             console.print(f"\n[bold]Dry run[/] — {contract_file.name}\n")
             console.print(table)
             continue
