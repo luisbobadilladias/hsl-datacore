@@ -6,7 +6,11 @@ from fastapi import APIRouter, HTTPException, UploadFile
 
 from hsl_datacore.contracts.loader import load_contract
 from hsl_datacore.generators.airflow import generate_airflow_dag
-from hsl_datacore.generators.dbt import generate_dbt_model_sql, generate_dbt_schema_yaml
+from hsl_datacore.generators.dbt import (
+    generate_dbt_model_sql,
+    generate_dbt_schema_yaml,
+    generate_dbt_sources_yaml,
+)
 
 router = APIRouter()
 
@@ -34,5 +38,6 @@ async def generate(file: UploadFile):
         "dataset_name": contract.dataset_name,
         "dbt_model_sql": generate_dbt_model_sql(contract),
         "dbt_schema_yaml": generate_dbt_schema_yaml(contract),
+        "dbt_sources_yaml": generate_dbt_sources_yaml(contract),
         "airflow_dag": generate_airflow_dag(contract),
     }

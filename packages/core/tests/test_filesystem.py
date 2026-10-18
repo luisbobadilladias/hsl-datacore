@@ -14,10 +14,10 @@ def _load(filename: str):
     return load_contract(BASE_DIR / "examples" / "contracts" / filename)
 
 
-def test_write_project_files_creates_three_artifacts(tmp_path):
+def test_write_project_files_creates_four_artifacts(tmp_path):
     contract = _load("customers_orders.yml")
     written = write_project_files(contract, tmp_path)
-    assert len(written) == 3
+    assert len(written) == 4
     for f in written:
         assert f.path.exists()
 
@@ -31,6 +31,7 @@ def test_write_project_files_correct_paths(tmp_path):
 
     assert paths["dbt model SQL"] == tmp_path / "dbt" / "models" / layer / f"{name}.sql"
     assert paths["dbt schema YAML"] == tmp_path / "dbt" / "models" / layer / f"{name}_schema.yml"
+    assert paths["dbt sources YAML"] == tmp_path / "dbt" / "models" / layer / f"{name}_sources.yml"
     assert paths["Airflow DAG"] == tmp_path / "airflow" / "dags" / f"{name}_dag.py"
 
 

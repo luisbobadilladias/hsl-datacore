@@ -10,7 +10,11 @@ from sqlmodel import Session, select
 
 from hsl_datacore.contracts.loader import load_contract, validate_contract
 from hsl_datacore.generators.airflow import generate_airflow_dag
-from hsl_datacore.generators.dbt import generate_dbt_model_sql, generate_dbt_schema_yaml
+from hsl_datacore.generators.dbt import (
+    generate_dbt_model_sql,
+    generate_dbt_schema_yaml,
+    generate_dbt_sources_yaml,
+)
 from hsl_api.database import get_session
 from hsl_api.models import ContractRecord, ContractSummary, GeneratedArtifacts, PRRequest, PRResponse
 
@@ -127,6 +131,7 @@ def generate_for_contract(contract_id: str, session: Session = Depends(get_sessi
         dataset_name=contract_obj.dataset_name,
         dbt_model_sql=generate_dbt_model_sql(contract_obj),
         dbt_schema_yaml=generate_dbt_schema_yaml(contract_obj),
+        dbt_sources_yaml=generate_dbt_sources_yaml(contract_obj),
         airflow_dag=generate_airflow_dag(contract_obj),
     )
 
@@ -172,12 +177,14 @@ def open_pull_request(
     name = contract_obj.dataset_name
     sql = generate_dbt_model_sql(contract_obj)
     schema_yaml = generate_dbt_schema_yaml(contract_obj)
+    sources_yaml = generate_dbt_sources_yaml(contract_obj)
     dag = generate_airflow_dag(contract_obj)
 
     # ── file paths inside the target repo ────────────────────────────────────
     files = {
         f"dbt/models/{layer}/{name}.sql": sql,
         f"dbt/models/{layer}/{name}_schema.yml": schema_yaml,
+        f"dbt/models/{layer}/{name}_sources.yml": sources_yaml,
         f"airflow/dags/{name}_dag.py": dag,
     }
 

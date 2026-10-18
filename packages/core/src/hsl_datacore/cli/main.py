@@ -17,6 +17,13 @@ console = Console()
 err_console = Console(stderr=True)
 
 
+@app.callback()
+def main() -> None:
+    """hsl-datacore – ODCS contracts → dbt + Airflow"""
+    # A callback keeps Typer in multi-command mode, so `hsl-datacore generate …` works
+    # even while `generate` is the only command.
+
+
 def _load_safe(contract_path: Path) -> Contract:
     try:
         return load_contract(contract_path)
@@ -106,6 +113,7 @@ def generate(
             table = Table("Artifact", "Path", box=box.ROUNDED, show_lines=False)
             table.add_row("dbt model SQL",   str(out_path / "dbt" / "models" / layer / f"{name}.sql"))
             table.add_row("dbt schema YAML", str(out_path / "dbt" / "models" / layer / f"{name}_schema.yml"))
+            table.add_row("dbt sources YAML", str(out_path / "dbt" / "models" / layer / f"{name}_sources.yml"))
             table.add_row("Airflow DAG",     str(out_path / "airflow" / "dags" / f"{name}_dag.py"))
             if full_project:
                 table.add_row("dbt_project.yml", str(out_path / "dbt" / "dbt_project.yml"))

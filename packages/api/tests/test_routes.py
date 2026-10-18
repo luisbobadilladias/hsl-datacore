@@ -65,6 +65,7 @@ def test_generate_returns_all_artifacts(client: TestClient):
     body = r.json()
     assert "dbt_model_sql" in body
     assert "dbt_schema_yaml" in body
+    assert "dbt_sources_yaml" in body
     assert "airflow_dag" in body
     assert body["dataset_name"] == "customers_orders"
 
@@ -207,4 +208,5 @@ def test_pr_opens_pull_request(client: TestClient, monkeypatch):
     body = r.json()
     assert body["pr_url"] == "https://github.com/owner/repo/pull/1"
     assert body["branch"] == "data-contract/customers_orders"
-    assert len(body["files_committed"]) == 3
+    assert len(body["files_committed"]) == 4
+    assert "dbt/models/staging/customers_orders_sources.yml" in body["files_committed"]

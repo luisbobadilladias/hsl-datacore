@@ -31,6 +31,7 @@ class GeneratedArtifacts(SQLModel):
     dataset_name: str
     dbt_model_sql: str
     dbt_schema_yaml: str
+    dbt_sources_yaml: str
     airflow_dag: str
 
 

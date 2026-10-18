@@ -4,7 +4,11 @@ from pathlib import Path
 from typing import List
 
 from hsl_datacore.contracts.models import Contract
-from hsl_datacore.generators.dbt import generate_dbt_model_sql, generate_dbt_schema_yaml
+from hsl_datacore.generators.dbt import (
+    generate_dbt_model_sql,
+    generate_dbt_schema_yaml,
+    generate_dbt_sources_yaml,
+)
 from hsl_datacore.generators.airflow import generate_airflow_dag
 from hsl_datacore.generators.project import (
     generate_dbt_project_yml,
@@ -48,6 +52,10 @@ def write_project_files(
     schema_path = dbt_models_path / f"{contract.dataset_name}_schema.yml"
     schema_path.write_text(generate_dbt_schema_yaml(contract))
     written.append(GeneratedFile(path=schema_path, artifact_type="dbt schema YAML"))
+
+    sources_path = dbt_models_path / f"{contract.dataset_name}_sources.yml"
+    sources_path.write_text(generate_dbt_sources_yaml(contract))
+    written.append(GeneratedFile(path=sources_path, artifact_type="dbt sources YAML"))
 
     dag_path = airflow_dags_path / f"{contract.dataset_name}_dag.py"
     dag_path.write_text(generate_airflow_dag(contract))

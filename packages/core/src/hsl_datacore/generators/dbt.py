@@ -36,8 +36,21 @@ def generate_dbt_model_sql(contract: Contract) -> str:
 
 SELECT
     {cols}
-FROM {{% raw %}}{{{{ source('{contract.x_hsl.layer}', '{contract.dataset_name}') }}}}{{% endraw %}}
+FROM {{{{ source('{contract.x_hsl.layer}', '{contract.dataset_name}') }}}}
 """
+
+
+def generate_dbt_sources_yaml(contract: Contract) -> str:
+    """Generate the dbt sources.yml entry that the model's source() call resolves against."""
+    lines: List[str] = []
+    lines.append("version: 2")
+    lines.append("")
+    lines.append("sources:")
+    lines.append(f"  - name: {contract.x_hsl.layer}")
+    lines.append("    tables:")
+    lines.append(f"      - name: {contract.dataset_name}")
+    lines.append(f'        description: "{contract.description}"')
+    return "\n".join(lines) + "\n"
 
 
 def generate_dbt_schema_yaml(contract: Contract) -> str:

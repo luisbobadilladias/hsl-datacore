@@ -3,7 +3,11 @@ from pathlib import Path
 import yaml
 
 from hsl_datacore.contracts.loader import load_contract
-from hsl_datacore.generators.dbt import generate_dbt_model_sql, generate_dbt_schema_yaml
+from hsl_datacore.generators.dbt import (
+    generate_dbt_model_sql,
+    generate_dbt_schema_yaml,
+    generate_dbt_sources_yaml,
+)
 
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -81,3 +85,18 @@ def test_products_materialization_table():
     contract = _load("products.yml")
     sql = generate_dbt_model_sql(contract)
     assert "materialized='table'" in sql
+
+
+def test_sql_source_is_not_escaped_as_raw_jinja():
+    contract = _load("customers_orders.yml")
+    sql = generate_dbt_model_sql(contract)
+    assert "{% raw %}" not in sql
+    assert "{{ source('staging', 'customers_orders') }}" in sql
+
+
+def test_sources_yaml_declares_source_used_by_model():
+    contract = _load("customers_orders.yml")
+    parsed = yaml.safe_load(generate_dbt_sources_yaml(contract))
+    source = parsed["sources"][0]
+    assert source["name"] == contract.x_hsl.layer
+    assert source["tables"][0]["name"] == contract.dataset_name
