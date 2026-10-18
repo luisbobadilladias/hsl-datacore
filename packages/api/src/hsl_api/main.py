@@ -14,7 +14,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="HSL DataCore API",
+    title="hsl-datacore API",
     description="ODCS contract validation, storage, and code generation via REST.",
     version="0.1.0",
     lifespan=lifespan,

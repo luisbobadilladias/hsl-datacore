@@ -1,4 +1,4 @@
-# HSL DataCore — Implementation Runbook
+# hsl-datacore — Implementation Runbook
 
 **Version:** v1.0.0
 **Last updated:** 2026-03-13

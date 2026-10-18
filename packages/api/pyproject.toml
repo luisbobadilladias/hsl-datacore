@@ -5,10 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hsl-datacore-api"
 version = "1.0.0"
-description = "FastAPI service wrapping HSL DataCore — contract validation and code generation."
+description = "FastAPI service wrapping hsl-datacore — contract validation and code generation."
 requires-python = ">=3.9"
 authors = [
-  { name = "Luis Bobadilla" }
+  { name = "Luis Bobadilla Dias" }
 ]
 dependencies = [
   "fastapi>=0.110.0",

@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hsl-datacore"
 version = "1.0.0"
-description = "HSL DataCore core engine: ODCS contracts → dbt + Airflow."
+description = "hsl-datacore core engine: ODCS contracts → dbt + Airflow."
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [
-  { name = "Luis Bobadilla" }
+  { name = "Luis Bobadilla Dias" }
 ]
 dependencies = [
   "pydantic>=2.0",

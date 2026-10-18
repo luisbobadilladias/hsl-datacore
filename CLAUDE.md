@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-HSL DataCore turns ODCS v3.1.0 data contracts (YAML) into dbt models, dbt schema tests, and Airflow DAGs. Python monorepo with two installable packages plus a UI stub:
+hsl-datacore turns ODCS v3.1.0 data contracts (YAML) into dbt models, dbt schema tests, and Airflow DAGs. Python monorepo with two installable packages plus a UI stub:
 
 - `packages/core` — `hsl-datacore` (Pydantic v2 models, generators, Typer/Rich CLI)
 - `packages/api` — `hsl-datacore-api` (FastAPI + SQLModel/SQLite), depends on `hsl-datacore`
 - `packages/ui` — no source; just runs the upstream `datacontract/editor` Docker image / `npx datacontract-editor`
 
-`RUNBOOK.md` tracks completed features and post-v1.0 ideas — update it when finishing roadmap items.
+`RUNBOOK.md` tracks v1.0.0 feature status. The platform is being restructured into a modular, plugin-based system: see `docs/` — `target-architecture.md` for the design, `migration-plan.md` for the incremental steps (update its checkboxes as steps land), and `decisions.md` for made/open decisions. Check `decisions.md` before choosing cloud provider, orchestrator, BI tool or secrets manager.
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`, optional scope e.g. `feat(api):`).
 

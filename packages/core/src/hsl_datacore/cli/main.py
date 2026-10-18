@@ -12,7 +12,7 @@ from hsl_datacore.contracts.loader import load_contract, validate_contract
 from hsl_datacore.contracts.models import Contract
 from hsl_datacore.io.filesystem import write_project_files
 
-app = typer.Typer(help="HSL DataCore – ODCS contracts → dbt + Airflow", add_completion=False)
+app = typer.Typer(help="hsl-datacore – ODCS contracts → dbt + Airflow", add_completion=False)
 console = Console()
 err_console = Console(stderr=True)
 

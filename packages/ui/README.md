@@ -1,6 +1,6 @@
 # hsl-datacore-ui
 
-The HSL DataCore UI is built on top of the open-source [Data Contract Editor](https://github.com/datacontract/datacontract-editor) by Entropy Data.
+The hsl-datacore UI is built on top of the open-source [Data Contract Editor](https://github.com/datacontract/datacontract-editor) by Entropy Data.
 
 It provides:
 - A visual editor for ODCS v3.1.0 contracts
@@ -34,7 +34,7 @@ The editor is also available at [https://editor.datacontract.com](https://editor
 
 ---
 
-## Integration with the HSL DataCore API
+## Integration with the hsl-datacore API
 
 Once the API (`packages/api`) is running, you can point the editor's test feature at:
 

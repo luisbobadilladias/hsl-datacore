@@ -2,7 +2,7 @@
   "name": "hsl-datacore-ui",
   "version": "0.1.0",
   "private": true,
-  "description": "HSL DataCore UI — powered by Data Contract Editor",
+  "description": "hsl-datacore UI — powered by Data Contract Editor",
   "scripts": {
     "dev": "npx datacontract-editor"
   }
