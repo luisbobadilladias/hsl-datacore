@@ -1,0 +1,25 @@
+# Decisions
+
+## Made
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-10-18 | Keep ODCS contracts as the backbone | Open standard; existing model, loader and tests are solid |
+| 2026-10-18 | Config-driven `hsl run` runtime instead of generating a pipeline per contract | One command any scheduler can call; far less generated code to maintain |
+| 2026-10-18 | One Python distribution, plugins as subpackages via entry points | One version and one test run for a single part-time maintainer |
+| 2026-10-18 | dlt for ingestion, dbt-core for transformation | Open source, run in-process, fit a small VM |
+| 2026-10-18 | `small` profile hosted on a local Paraguayan provider | Data residency and client trust; profile must be provider-agnostic (no cloud APIs) |
+| 2026-10-18 | BI: Metabase first, Superset later via adapter | Metabase OSS for `small`; tool-neutral `serving` views keep dashboards thin |
+| 2026-10-18 | Secrets: 1Password or Doppler, one vault/project per client | Managed, usable by non-engineers |
+| 2026-10-18 | First proof uses a generic ERP sales package, not SIFEN | SIFEN e-invoicing is an unconfirmed idea |
+
+## Open
+
+| Question | Needed by |
+|---|---|
+| 1Password or Doppler? | Migration step 5 |
+| `managed` orchestrator: Dagster or Airflow? | `managed` profile |
+| `managed` host / cloud beyond BigQuery | `managed` profile |
+| Which local Paraguayan VM provider? | Migration step 9 |
+| Exact fields required by Ley 7593/2025 for the PII inventory | Migration step 3 (confirm with legal counsel) |
+| Client config repo: one private repo with a dir per client, or a repo per client? | Migration step 4 (current proposal: one private repo) |

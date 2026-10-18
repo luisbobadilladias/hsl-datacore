@@ -1,0 +1,202 @@
+# Target Architecture
+
+## Goals
+
+- **One deployable unit per client**, built from a declarative client config: sources, contracts, model packages, serving, deployment profile.
+- **Same contracts and models on every profile.** Warehouse-specific SQL is isolated behind adapters.
+- **Pluggable modules.** Adding a connector, model package, or serving target never touches the core.
+- **Isolation per client:** separate environment, credentials, and schema/project. No shared client data. Secrets come from a secrets manager, never config files.
+- **PII as a first-class contract attribute**, so a personal-data inventory (Paraguay Ley 7593/2025) is generated, not maintained by hand.
+- **Analyst-friendly:** models, metrics and dashboards are added by editing config or SQL, never Python internals.
+- **Cheap and boring:** open-source, well-known tools; optimized for a single part-time maintainer.
+
+## Core idea: a config-driven runtime, not generated pipelines
+
+v1.0.0 generates a DAG per contract. The target replaces that with one runtime command:
+
+```
+hsl run <client>   →   ingest (dlt)  →  dbt build  →  contract tests  →  alerts  →  run log
+```
+
+Any scheduler (cron, GitHub Actions, Dagster, Airflow) just invokes `hsl run`. Orchestrator plugins become thin wrappers instead of code generators, which is far less to maintain.
+
+## Tooling
+
+| Concern | Tool | Notes |
+|---|---|---|
+| Contracts | ODCS v3.1.0 + `datacontract-cli` | Backbone; unchanged |
+| Ingestion | dlt | Python library, runs in-process; Airbyte is too heavy for a small VM |
+| Transformation | dbt-core (`dbt-postgres`, `dbt-bigquery`) | Model packages are dbt packages |
+| Warehouse | Postgres (`small`), BigQuery (`managed`) | |
+| BI | Metabase first; Superset adapter later | Metabase OSS uses Postgres as its app DB, not H2 |
+| Orchestration | cron/supercronic (`small`); Dagster or Airflow (`managed`) | See [decisions.md](decisions.md) |
+| Secrets | 1Password or Doppler | One vault/project per client |
+| Docs/lineage | dbt docs + generated data dictionary | |
+
+## Repository layout
+
+One Python distribution with plugin subpackages registered through entry points. Separate distributions only if a plugin grows heavy dependencies.
+
+```
+hsl-datacore/                       platform repo (versioned)
+  src/hsl/
+    core/        contract model (ODCS + PII), client config model, plugin registry, Artifact, runner
+    cli/         new-client, add-source, validate, run, docs
+    sources/     sql (postgres/mysql/mssql via dlt), files (excel/csv/google sheets), rest_api
+    warehouses/  postgres, bigquery
+    transform/   dbt  (today's generators: sources.yml, schema tests, models)
+    orchestrate/ cron, github_actions, dagster | airflow
+    serve/       metabase, superset, email, whatsapp
+    secrets/     env (dev only), onepassword | doppler
+    docs/        data dictionary, lineage, PII inventory
+  model_packages/
+    generic_erp_sales/   dbt package + input/output contracts + serving views + dashboard specs
+    finance_basic/ …
+  profiles/
+    small/       docker-compose (postgres, metabase, runner) + VM bootstrap
+    managed/
+  api/           kept, thin over the registry
+
+hsl-clients/                        private repo, one dir per client — no data, no secrets
+  <client-id>/
+    client.yml   contracts/   models/   dashboards/
+```
+
+## Plugin interfaces
+
+Each is a `typing.Protocol`, discovered via `importlib.metadata.entry_points(group="hsl.<kind>")`.
+
+```python
+@dataclass
+class Artifact:
+    path: Path
+    content: str
+    artifact_type: str
+
+class SourceConnector(Protocol):
+    kind: str
+    Config: type[BaseModel]
+    def discover(self, cfg, secrets) -> list[Contract]: ...          # draft contracts for add-source
+    def extract(self, cfg, secrets, dest: "Warehouse") -> RunResult: ...
+
+class Warehouse(Protocol):
+    kind: str
+    def dbt_target(self, client, secrets) -> dict: ...                # profiles.yml target
+    def dlt_destination(self, client, secrets): ...
+    def schema(self, client, layer: str) -> str: ...
+
+class Generator(Protocol):
+    def generate(self, contract: Contract, ctx: Context) -> list[Artifact]: ...
+
+class Orchestrator(Protocol):
+    def render(self, client: ClientConfig) -> list[Artifact]: ...     # crontab, workflow yml, DAG/asset
+
+class Serving(Protocol):
+    def provision(self, client: ClientConfig, packages: list[ModelPackage]) -> None: ...
+
+class Notifier(Protocol):
+    def send(self, channel: str, message: str) -> None: ...
+
+class SecretsProvider(Protocol):
+    def get(self, client_id: str, key: str) -> str: ...
+```
+
+`Artifact` lists replace the triplicated path layout: the CLI, filesystem writer, and API all consume the same generator output.
+
+## Client config
+
+```yaml
+apiVersion: hsl/v1
+kind: Client
+id: demo-distribuidora          # drives schema prefix / BQ project, secrets path, compose project name
+profile: small                  # defaults for warehouse, orchestrator, BI; any can be overridden
+timezone: America/Asuncion
+
+sources:
+  - name: erp
+    type: postgres
+    secret: erp_dsn             # resolved through the secrets provider, never inline
+    tables: [ventas, clientes, productos]
+    schedule: "0 5 * * *"
+  - name: metas
+    type: google_sheets
+    secret: gsheets_sa
+    spreadsheet: "<id>"
+
+packages:
+  - name: generic_erp_sales
+    version: "0.1"
+    inputs:                     # package input contract ← client source table
+      sales_lines: erp.ventas
+      customers: erp.clientes
+      products: erp.productos
+
+serving:
+  bi:
+    dashboards: [generic_erp_sales.executive]
+  alerts:
+    - metric: generic_erp_sales.daily_sales
+      rule: "pct_change_7d < -0.20"
+      notify: [email:gerencia]
+```
+
+## Contracts
+
+- Contracts describe data only. Deployment concerns (`schedule`, schema names) move to the client config.
+- HSL extensions must stay ODCS-valid. If a top-level `x_hsl` key fails ODCS schema validation, it moves to ODCS `customProperties`.
+- Model packages ship **input contracts** (what the package expects) and **output contracts** (what it produces). A client satisfies inputs by mapping its sources in `client.yml`; the dbt plugin turns the mapping into `sources.yml` entries.
+
+### PII attributes
+
+Per column:
+
+```yaml
+- name: customer_document
+  type: string
+  pii:
+    category: identifier        # identifier | contact | financial | health | …
+    access: restricted          # public | internal | restricted
+    retention: 5y
+    purpose: invoicing
+```
+
+`hsl docs pii` produces the inventory: table, column, category, access level, retention, owner, source. The exact fields Ley 7593 requires must be confirmed with legal counsel.
+
+## Warehouse portability
+
+Model packages may only use dbt cross-database macros (`dbt.dateadd`, `dbt.type_string`, …) plus a small shared macro package using `adapter.dispatch` for anything else. CI builds every model package against Postgres; BigQuery runs on demand.
+
+## Serving
+
+Each model package exposes a `serving` schema of tool-neutral SQL views and metrics. BI dashboards are thin, per-tool specs on top of those views. Metabase dashboards are created through its API from a JSON spec (dashboard serialization is a paid Metabase feature).
+
+## Deployment profiles
+
+A profile is a set of defaults plus an infrastructure template. Contracts and model packages never reference the profile.
+
+| | `small` | `managed` |
+|---|---|---|
+| Target | 1–2 sources, a few GB, one dashboard | Many sources, BigQuery-scale |
+| Infra budget | ~USD 25–30/month per client | Per engagement |
+| Host | Single Linux VM, local Paraguayan provider | BigQuery + TBD |
+| Warehouse | Postgres | BigQuery |
+| BI | Metabase OSS | Metabase or Superset |
+| Scheduling | supercronic in the runner container, or GitHub Actions | Dagster or Airflow |
+| Packaging | Docker Compose + cloud-init/Ansible bootstrap; no cloud-provider APIs | TBD |
+| Backups | `pg_dump` to provider storage | Warehouse-native |
+
+Metabase needs ~1.5 GB RAM, so `small` assumes a 4 GB VM.
+
+## Observability
+
+Every `hsl run` writes a row to a run-log table in the client warehouse (start, end, step, status, row counts). Failures go through the client's notifier.
+
+## CLI
+
+| Command | Does |
+|---|---|
+| `hsl new-client <id> --profile small` | Scaffolds `hsl-clients/<id>/` |
+| `hsl add-source <client> <type>` | Configures a source; `discover` writes draft contracts |
+| `hsl validate <client>` | Config, contracts, package input mappings, secret references |
+| `hsl run <client>` | Ingest → dbt build → tests → alerts |
+| `hsl docs <client>` | Data dictionary, lineage, PII inventory |
