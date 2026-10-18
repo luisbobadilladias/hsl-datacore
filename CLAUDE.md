@@ -28,6 +28,8 @@ cd packages/core && pytest tests/test_generators_dbt.py::test_name -v   # single
 hsl-datacore generate packages/core/examples/contracts/ --output ./generated_project [--dry-run] [--full-project] [-v]
 hsl-datacore generate <file-or-dir> --validate-only   # ODCS v3.1.0 JSON Schema check; exit 1 if any contract is invalid
 hsl-datacore docs <file-or-dir> --output ./generated_docs   # data_dictionary.md + pii_inventory.csv (docs.py)
+hsl-datacore new-client <dir> --name "…"                   # scaffold a client repo
+hsl-datacore validate <client-dir-or-contracts>            # client.yml + contracts + cross-checks; exit 1 on errors
 
 # API
 uvicorn hsl_api.main:app --reload --app-dir packages/api/src   # or after pip install -e; Swagger at /docs
@@ -47,6 +49,9 @@ Lint with `uvx ruff check packages` (config in `ruff.toml`; `ruff format` is not
 - **Output path layout** (`dbt/models/<layer>/<name>.sql`, `_schema.yml`, `_sources.yml`, `airflow/dags/<name>_dag.py`, full-project scaffold) is defined only inside each generator plugin's `generate()` (`DbtGenerator`, `AirflowGenerator`). Consumers must use the artifact list, never rebuild paths. A new target = a class with `name` + `generate(contract, ctx)` registered as an entry point; no CLI/API changes. Reinstall the package (`pip install -e`) after adding an entry point. The API's `GeneratedArtifacts.from_contract()` picks artifacts by their `artifact_type` constants.
 - **API** calls core generators directly. `load_contract` only accepts a path, so routers write uploaded bytes to a temp file before parsing. Contracts are stored as raw YAML in `ContractRecord.yaml_content` (source of truth) keyed by the ODCS `id`; `POST /contracts` upserts. Tables are created at startup via `create_db_and_tables()` (no migrations). `DATABASE_URL` configures the DB; `GITHUB_TOKEN` enables `POST /contracts/{id}/pr` (PyGitHub, branch `data-contract/<name>`, timestamp suffix if it exists).
 - `validate_contract(path)` returns `(passed, errors)` and never raises; the API's `hsl_api/parsing.py` wraps `parse_contract` for uploads (HTTP 422 with an `errors` list).
+
+- **Clients** (`clients/`): a client lives in its *own* repo (`client.yml` + `contracts/`), never in this repo, which must stay generic because it may be forked. Every CLI command takes a path that `clients/workspace.resolve_workspace()` resolves to a contract file, a contracts directory, or a client directory; in a client directory `apply_client_defaults()` fills settings a contract doesn't set (detected via Pydantic `model_fields_set`). `check_workspace()` collects all errors rather than stopping at the first. `clients/scaffold.py` pins the platform via a VCS URL (`DEFAULT_PLATFORM_SOURCE`, overridable with `HSL_DATACORE_SOURCE`).
+- CLI output goes through Rich: escape any user/contract-provided text with `rich.markup.escape`, or `[...]` in messages is eaten as markup.
 
 ## Testing notes
 

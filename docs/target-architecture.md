@@ -57,10 +57,12 @@ hsl-datacore/                       platform repo (versioned)
     managed/
   api/           kept, thin over the registry
 
-hsl-clients/                        private repo, one dir per client — no data, no secrets
-  <client-id>/
-    client.yml   contracts/   models/   dashboards/
+<client repo>                       one repo per client (scaffolded by `hsl-datacore new-client`) — no data, no secrets
+  client.yml   contracts/   models/   dashboards/
+  requirements.txt                  pins hsl-datacore @ git tag of this repo (or a fork)
 ```
+
+The platform repo stays generic so it can be forked: nothing client-specific lives here, and client repos choose where to install the platform from (`--platform-source` / `HSL_DATACORE_SOURCE`).
 
 ## Plugin interfaces
 
@@ -106,11 +108,15 @@ class SecretsProvider(Protocol):
 ## Client config
 
 ```yaml
-apiVersion: hsl/v1
+apiVersion: hsl-datacore/v1
 kind: Client
 id: demo-distribuidora          # drives schema prefix / BQ project, secrets path, compose project name
 profile: small                  # defaults for warehouse, orchestrator, BI; any can be overridden
 timezone: America/Asuncion
+
+defaults:                       # applied to contracts that don't set these themselves
+  dbtSchema: analytics
+  schedule: "0 5 * * *"
 
 sources:
   - name: erp
@@ -195,8 +201,8 @@ Every `hsl run` writes a row to a run-log table in the client warehouse (start, 
 
 | Command | Does |
 |---|---|
-| `hsl new-client <id> --profile small` | Scaffolds `hsl-clients/<id>/` |
-| `hsl add-source <client> <type>` | Configures a source; `discover` writes draft contracts |
-| `hsl validate <client>` | Config, contracts, package input mappings, secret references |
-| `hsl run <client>` | Ingest → dbt build → tests → alerts |
-| `hsl docs <client>` | Data dictionary, lineage, PII inventory |
+| `hsl-datacore new-client <dir> --name … --profile small` | Scaffolds a client repo *(done)* |
+| `hsl-datacore add-source <client> <type>` | Configures a source; `discover` writes draft contracts |
+| `hsl-datacore validate <client>` | Config, contracts, cross-contract checks *(done)*; package input mappings, secret references later |
+| `hsl-datacore run <client>` | Ingest → dbt build → tests → alerts |
+| `hsl-datacore docs <client>` | Data dictionary, PII inventory *(done)*; lineage later |

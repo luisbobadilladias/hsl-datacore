@@ -16,6 +16,8 @@
 | 2026-10-18 | Contracts must validate against the official ODCS v3.1.0 JSON Schema; HSL extensions go in `customProperties` | Current contracts fail ODCS validation; staying on the standard is the point of using ODCS |
 | 2026-10-18 | Reserved customProperty names are unprefixed camelCase (`layer`, `dbtSchema`, `pii`, …), not `hsl.*` | Contracts are shown to clients (dictionary, PII inventory) — plain names read better and match ODCS style; the brand prefix carries no meaning. Other names stay free for clients |
 | 2026-10-18 | Validate with the bundled ODCS JSON Schema instead of `datacontract-cli` | Works offline and in Docker with one small dependency (`jsonschema`) |
+| 2026-10-18 | Client configs live in their own repos, pinning a tagged hsl-datacore version; the platform repo stays generic | Platform repo is private and may be forked; client repos install it by VCS URL (configurable per fork) |
+| 2026-10-18 | Contracts may set `dbtSchema`/`schedule`; client `defaults` fill them when unset | Reusable contracts (e.g. in model packages) leave them out; per-client values live in `client.yml` |
 
 ## Open
 
@@ -26,4 +28,3 @@
 | `managed` host / cloud beyond BigQuery | `managed` profile |
 | Which local Paraguayan VM provider? | Migration step 9 |
 | Exact fields required by Ley 7593/2025 for the PII inventory | Migration step 3 (confirm with legal counsel) |
-| Client config repo: one private repo with a dir per client, or a repo per client? | Migration step 4 (current proposal: one private repo) |

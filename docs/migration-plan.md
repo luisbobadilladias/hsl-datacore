@@ -54,10 +54,13 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 - [x] `hsl-datacore docs`: data dictionary (`data_dictionary.md`) + PII inventory (`pii_inventory.csv`) across contracts. Inventory fields still to be confirmed with legal counsel for Ley 7593
 - Moved to step 5: use column `logicalType` in generated models (casts are warehouse-specific)
 
-### 4. Client config `[ ]`
-- [ ] `ClientConfig` model (Pydantic)
-- [ ] `hsl new-client`, `hsl validate`
-- [ ] Move `schedule` and `dbt_schema` from contracts to client config; old contracts keep working with a deprecation warning
+### 4. Client config `[x]`
+- [x] `ClientConfig` model (`clients/config.py`): strict `client.yml` (unknown keys rejected), slug id, profile → default warehouse, timezone check, sources with secret *names* only
+- [x] `hsl-datacore new-client`: scaffolds a standalone client repo (client.yml, contracts/, pinned platform requirement, README, .gitignore)
+- [x] `hsl-datacore validate`: client.yml + every contract + duplicate contract ids / dataset names / source names; reports every problem
+- [x] `generate` and `docs` accept a client directory and apply its `defaults`
+- [x] `schedule` / `dbtSchema`: contracts may still set them; client `defaults` apply when a contract doesn't (no deprecation needed — no existing users)
+- Not yet: secret references are checked for format only; resolving them needs the secrets provider (step 5)
 
 ### 5. Warehouse + secrets `[ ]`
 - [ ] Use column `logicalType` in generated models (casts via the warehouse adapter)
