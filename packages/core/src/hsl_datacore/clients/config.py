@@ -24,8 +24,10 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from pydantic.alias_generators import to_camel
+
+from hsl_datacore.contracts.models import SOURCE_REF
 
 CLIENT_FILE = "client.yml"
 CLIENT_API_VERSION = "hsl-datacore/v1"
@@ -92,6 +94,47 @@ class SourceConfig(BaseModel):
         return _name(value)
 
 
+class PackageInput(_ConfigModel):
+    """
+    Where a model package input comes from: a raw source table, plus how its columns map
+    to the input contract. Unmapped columns are taken by name; a value is a SQL expression
+    over the raw table, or null for a column the source doesn't have.
+
+        sales_lines: erp.ventas                    # shorthand: columns already match
+        sales_lines:
+          from: erp.ventas
+          columns: {order_id: id_venta, amount: "cantidad * precio", discount: null}
+    """
+    from_: str = Field(alias="from")
+    columns: dict[str, str | None] = {}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _shorthand(cls, value: Any) -> Any:
+        return {"from": value} if isinstance(value, str) else value
+
+    @field_validator("from_")
+    @classmethod
+    def _source_table(cls, value: str) -> str:
+        if not SOURCE_REF.match(value):
+            raise ValueError("must be '<source name>.<table>', e.g. erp.ventas")
+        return value
+
+    @property
+    def source(self) -> str:
+        return self.from_.split(".", 1)[0]
+
+    @property
+    def table(self) -> str:
+        return self.from_.split(".", 1)[1]
+
+
+class PackageConfig(_ConfigModel):
+    """A model package enabled for this client (see `hsl-datacore package <name>`)."""
+    name: str
+    inputs: dict[str, PackageInput] = {}
+
+
 class ClientConfig(_ConfigModel):
     api_version: Literal["hsl-datacore/v1"]
     kind: Literal["Client"]
@@ -104,6 +147,7 @@ class ClientConfig(_ConfigModel):
     secrets: SecretsConfig = Field(default_factory=SecretsConfig)
     defaults: ClientDefaults = Field(default_factory=ClientDefaults)
     sources: list[SourceConfig] = []
+    packages: list[PackageConfig] = []
 
     @field_validator("id")
     @classmethod

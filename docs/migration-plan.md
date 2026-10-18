@@ -81,9 +81,14 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 - [x] CI `dbt-postgres` job now runs the whole flow: Postgres ERP + Spanish CSV → `add-source` → `ingest` ×2 (no duplicates) → `generate` → `dbt build`
 - [ ] Google Sheets verified against a real spreadsheet (only tested with a mocked API)
 
-### 7. First model package `[ ]`
-- [ ] `generic_erp_sales`: input/output contracts, dbt models, `serving` views
-- [ ] Package input mapping → generated `sources.yml`
+### 7. First model package `[x]`
+- [x] Model packages as plugins (`hsl_datacore.model_packages` entry points → a directory: `package.yml`, `inputs/`, `models/`, `outputs/`); `hsl-datacore package [name]` lists them / shows what to map
+- [x] `generic_erp_sales` 0.1.0: inputs `sales_lines` (required), `customers`, `products` (optional → empty input models); `fct_sales_lines` + `serving.sales_daily`, `sales_monthly` (avg ticket, growth vs previous calendar month), `sales_by_customer`, `sales_by_product`; cancelled lines excluded; personal data declared on customer name / RUC
+- [x] `client.yml` `packages:` maps each input to a raw table, with column renames or SQL expressions (`amount: cantidad * precio`, `is_cancelled: anulado = 'S'`) or `null`; unmapped columns are taken by name, and when the client has a contract for the raw table, missing optional columns become null
+- [x] dbt generator `generate_client()`: typed input models `<package>__<input>`, package models + tests from output contracts, `sources.yml` entries only for raw tables no client contract declares
+- [x] `validate` checks package names, inputs, column mappings and model-name clashes; `docs` includes package output contracts (PII inventory)
+- [x] Composite primary keys (ODCS `primaryKeyPosition`; drafts set it): tested as a whole with a portable `hsl_unique_combination` test instead of `unique` per column (a v1 bug, found by the end-to-end run)
+- [x] CI `dbt-postgres` builds the package on a seeded ERP and checks the serving numbers
 
 ### 8. Runtime `[ ]`
 - [ ] `hsl run`: ingest → `dbt build` → contract tests → alerts

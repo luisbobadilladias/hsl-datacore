@@ -1,0 +1,45 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: "urn:datacontract:generic_erp_sales:output:sales_monthly"
+version: 0.1.0
+status: active
+name: sales_monthly
+description:
+  purpose: "Monthly sales with average ticket and growth over the previous calendar month. Grain: one row per month."
+tags:
+- generic_erp_sales
+customProperties:
+- property: layer
+  value: mart
+- property: dbtSchema
+  value: serving
+schema:
+- name: sales_monthly
+  physicalType: view
+  properties:
+  - name: order_month
+    logicalType: date
+    description: "First day of the month"
+    required: true
+    unique: true
+  - name: orders
+    logicalType: integer
+    description: "Distinct orders"
+    required: true
+  - name: customers
+    logicalType: integer
+    description: "Distinct customers"
+    required: true
+  - name: revenue
+    logicalType: number
+    description: "Sales amount"
+    required: true
+  - name: avg_ticket
+    logicalType: number
+    description: "Revenue per order"
+  - name: revenue_prev_month
+    logicalType: number
+    description: "Revenue of the previous calendar month (empty if it had no sales)"
+  - name: revenue_growth_mom
+    logicalType: number
+    description: "Growth over the previous month, as a fraction (0.1 = +10%)"

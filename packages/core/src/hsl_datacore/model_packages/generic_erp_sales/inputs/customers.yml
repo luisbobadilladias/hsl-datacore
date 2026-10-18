@@ -1,0 +1,44 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: "urn:datacontract:generic_erp_sales:input:customers"
+version: 0.1.0
+status: active
+name: customers
+description:
+  purpose: Customers the package expects. One row per customer code.
+tags:
+- generic_erp_sales
+schema:
+- name: customers
+  physicalType: table
+  properties:
+  - name: customer_id
+    logicalType: string
+    primaryKey: true
+    description: Customer code
+  - name: customer_name
+    logicalType: string
+    description: Customer or company name
+    classification: restricted
+    customProperties:
+    - property: pii
+      value:
+        category: identifier
+        access: restricted
+        purpose: sales reporting
+  - name: customer_document
+    logicalType: string
+    description: RUC or cédula
+    classification: restricted
+    customProperties:
+    - property: pii
+      value:
+        category: identifier
+        access: restricted
+        purpose: sales reporting
+  - name: city
+    logicalType: string
+    description: Customer city
+  - name: segment
+    logicalType: string
+    description: Customer segment or channel (e.g. mayorista, minorista)

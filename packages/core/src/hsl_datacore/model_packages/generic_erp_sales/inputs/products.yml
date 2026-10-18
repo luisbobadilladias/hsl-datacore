@@ -1,0 +1,27 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: "urn:datacontract:generic_erp_sales:input:products"
+version: 0.1.0
+status: active
+name: products
+description:
+  purpose: Products the package expects. One row per product code.
+tags:
+- generic_erp_sales
+schema:
+- name: products
+  physicalType: table
+  properties:
+  - name: product_id
+    logicalType: string
+    primaryKey: true
+    description: Product code
+  - name: product_name
+    logicalType: string
+    description: Product name
+  - name: category
+    logicalType: string
+    description: Product category or line
+  - name: brand
+    logicalType: string
+    description: Brand

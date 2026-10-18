@@ -5,6 +5,9 @@ All notable changes to hsl-datacore. Versions follow [semver](https://semver.org
 ## Unreleased
 
 ### Added
+- Model packages (`hsl_datacore.model_packages` plugins) and the first one, `generic_erp_sales`: daily/monthly sales, average ticket, month-over-month growth, sales by customer and product, as `serving.*` views.
+- `client.yml` `packages:` with per-input column mappings; `package` command; `validate` and `docs` cover packages.
+- Composite primary keys (`primaryKeyPosition`) tested with a portable `hsl_unique_combination` test.
 - Source connectors (`hsl_datacore.sources` plugins, `ingest` extra): `postgres`, `mysql`, `mssql`, `sqlite`, `files` (CSV/Excel), `google_sheets`.
 - `add-source` (adds a source to `client.yml` and drafts a contract per table), `discover`, and `ingest` (dlt → `raw_<source>` schemas; replace by default, `incremental` merge per table).
 - Contract setting `source` (`erp.ventas`): the model reads the ingested raw table.
@@ -18,6 +21,8 @@ All notable changes to hsl-datacore. Versions follow [semver](https://semver.org
 - CI: end-to-end `dbt build` against Postgres.
 
 ### Fixed
+- Each column of a composite primary key got a `unique` test, which fails on valid data.
+- dbt column descriptions containing quotes broke `schema.yml`.
 - Models landed in `<schema>_<schema>` (e.g. `analytics_staging_analytics_staging`) because of dbt's default schema naming.
 - `new-client` pins the platform over HTTPS by default (works with the git credential helper); SSH users can pass `--platform-source` or use a git `insteadOf` rule.
 

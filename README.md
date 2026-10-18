@@ -95,6 +95,26 @@ hsl-datacore ingest ../acme-data                    # load sources into raw_<sou
 hsl-datacore generate ../acme-data --full-project   # client defaults fill dbtSchema/schedule
 ```
 
+### Model packages
+
+Ready-made analytics a client enables in `client.yml`, mapping each input to one of its raw tables. `hsl-datacore package generic_erp_sales` shows the inputs and their columns.
+
+```yaml
+packages:
+  - name: generic_erp_sales
+    inputs:
+      sales_lines:
+        from: erp.ventas_detalle
+        columns:                     # input column: raw column or SQL (unmapped = same name)
+          order_id: nro_factura
+          order_date: fecha
+          amount: cantidad * precio
+          is_cancelled: anulado = 'S'
+      customers: erp.clientes        # optional inputs can be left out
+```
+
+`generic_erp_sales` builds `serving.sales_daily`, `sales_monthly`, `sales_by_customer` and `sales_by_product` for BI tools.
+
 Source connectors and ingestion need the `ingest` extra (`pip install 'hsl-datacore[ingest]'`; add `mssql` for SQL Server). New client repos pin the platform with it.
 
 ### Sources

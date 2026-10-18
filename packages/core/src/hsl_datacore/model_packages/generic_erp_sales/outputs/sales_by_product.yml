@@ -1,0 +1,46 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: "urn:datacontract:generic_erp_sales:output:sales_by_product"
+version: 0.1.0
+status: active
+name: sales_by_product
+description:
+  purpose: "Monthly sales per product. Grain: one row per month and product."
+tags:
+- generic_erp_sales
+customProperties:
+- property: layer
+  value: mart
+- property: dbtSchema
+  value: serving
+schema:
+- name: sales_by_product
+  physicalType: view
+  properties:
+  - name: order_month
+    logicalType: date
+    description: "First day of the month"
+    required: true
+  - name: product_id
+    logicalType: string
+    description: "Product code (empty for lines without a product)"
+  - name: product_name
+    logicalType: string
+    description: "Product name"
+  - name: product_category
+    logicalType: string
+    description: "Product category"
+  - name: product_brand
+    logicalType: string
+    description: "Brand"
+  - name: quantity
+    logicalType: number
+    description: "Units sold"
+  - name: revenue
+    logicalType: number
+    description: "Sales amount"
+    required: true
+  - name: orders
+    logicalType: integer
+    description: "Distinct orders"
+    required: true

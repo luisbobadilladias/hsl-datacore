@@ -81,6 +81,7 @@ class ODCSProperty(_ODCSModel):
     required: bool = False
     unique: bool = False
     primaryKey: bool = False
+    primaryKeyPosition: int | None = None  # order within a composite primary key
     classification: str | None = None
     quality: list[ODCSQuality] = []
     customProperties: list[CustomProperty] = []
@@ -109,6 +110,12 @@ class ODCSObject(_ODCSModel):
     physicalType: str = "table"
     description: str = ""
     properties: list[ODCSProperty] = []
+
+    @property
+    def primary_key(self) -> list[str]:
+        """Primary key column names, in primaryKeyPosition order (several = composite key)."""
+        keys = [p for p in self.properties if p.primaryKey]
+        return [p.name for p in sorted(keys, key=lambda p: p.primaryKeyPosition or 0)]
 
 
 class ODCSServer(_ODCSModel):

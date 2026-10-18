@@ -1,0 +1,50 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: "urn:datacontract:generic_erp_sales:output:sales_by_customer"
+version: 0.1.0
+status: active
+name: sales_by_customer
+description:
+  purpose: "Monthly sales per customer. Grain: one row per month and customer."
+tags:
+- generic_erp_sales
+customProperties:
+- property: layer
+  value: mart
+- property: dbtSchema
+  value: serving
+schema:
+- name: sales_by_customer
+  physicalType: view
+  properties:
+  - name: order_month
+    logicalType: date
+    description: "First day of the month"
+    required: true
+  - name: customer_id
+    logicalType: string
+    description: "Customer code (empty for sales without a customer)"
+  - name: customer_name
+    logicalType: string
+    description: "Customer or company name"
+    classification: restricted
+    customProperties:
+    - property: pii
+      value:
+        category: identifier
+        access: restricted
+        purpose: sales reporting
+  - name: customer_city
+    logicalType: string
+    description: "Customer city"
+  - name: customer_segment
+    logicalType: string
+    description: "Customer segment"
+  - name: orders
+    logicalType: integer
+    description: "Distinct orders"
+    required: true
+  - name: revenue
+    logicalType: number
+    description: "Sales amount"
+    required: true

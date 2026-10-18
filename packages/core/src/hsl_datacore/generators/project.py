@@ -49,5 +49,20 @@ def generate_schema_name_macro() -> str:
 """
 
 
+UNIQUE_COMBINATION_TEST = "hsl_unique_combination"
+
+
+def generate_unique_combination_test() -> str:
+    """Generic test for a composite primary key: no two rows share the same combination of columns."""
+    return """\
+{% test hsl_unique_combination(model, columns) %}
+select {{ columns | join(', ') }}
+from {{ model }}
+group by {{ columns | join(', ') }}
+having count(*) > 1
+{% endtest %}
+"""
+
+
 def generate_gitkeep() -> str:
     return ""

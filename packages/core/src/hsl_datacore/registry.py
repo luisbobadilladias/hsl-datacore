@@ -9,7 +9,8 @@ pyproject.toml — the CLI and API never import plugins directly:
     [project.entry-points."hsl_datacore.generators"]
     dbt = "hsl_datacore.generators.dbt:DbtGenerator"
 
-Groups: hsl_datacore.generators, hsl_datacore.warehouses, hsl_datacore.secrets, hsl_datacore.sources
+Groups: hsl_datacore.generators, hsl_datacore.warehouses, hsl_datacore.secrets, hsl_datacore.sources,
+hsl_datacore.model_packages (modules: data directories, not classes)
 """
 from dataclasses import dataclass
 from importlib.metadata import entry_points
@@ -23,6 +24,7 @@ GENERATORS_GROUP = "hsl_datacore.generators"
 WAREHOUSES_GROUP = "hsl_datacore.warehouses"
 SECRETS_GROUP = "hsl_datacore.secrets"
 SOURCES_GROUP = "hsl_datacore.sources"
+MODEL_PACKAGES_GROUP = "hsl_datacore.model_packages"
 
 
 def discover_plugins(group: str) -> dict[str, type]:
@@ -46,6 +48,11 @@ class GenerateContext:
 
 @runtime_checkable
 class Generator(Protocol):
+    """
+    A generator turns each contract into artifacts. It may also define
+    `generate_client(client, contracts, ctx) -> list[Artifact]` for artifacts that
+    depend on the whole client (e.g. dbt models for its model packages).
+    """
     name: str
 
     def generate(self, contract: Contract, ctx: GenerateContext) -> list[Artifact]: ...
@@ -95,4 +102,20 @@ def build_artifacts(
     artifacts: list[Artifact] = []
     for generator in load_generators(generators):
         artifacts.extend(generator.generate(contract, ctx))
+    return artifacts
+
+
+def build_client_artifacts(
+    client: ClientConfig,
+    contracts: list[Contract],
+    full_project: bool = False,
+    generators: list[str] | None = None,
+) -> list[Artifact]:
+    """Client-level artifacts (model packages, …) from generators that define `generate_client`."""
+    ctx = GenerateContext(full_project=full_project, client=client)
+    artifacts: list[Artifact] = []
+    for generator in load_generators(generators):
+        generate_client = getattr(generator, "generate_client", None)
+        if generate_client is not None:
+            artifacts.extend(generate_client(client, contracts, ctx))
     return artifacts

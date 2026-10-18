@@ -132,13 +132,13 @@ sources:
     secret: gsheets_sa
     spreadsheet: "<id>"
 
-packages:
+packages:                       # version comes with the pinned platform
   - name: generic_erp_sales
-    version: "0.1"
-    inputs:                     # package input contract ← client source table
-      sales_lines: erp.ventas
-      customers: erp.clientes
-      products: erp.productos
+    inputs:                     # package input ← client raw table (+ column mapping)
+      sales_lines:
+        from: erp.ventas_detalle
+        columns: {order_id: nro_factura, order_date: fecha, amount: "cantidad * precio", is_cancelled: "anulado = 'S'"}
+      customers: erp.clientes   # shorthand: column names already match
 
 serving:
   bi:
@@ -153,7 +153,7 @@ serving:
 
 - Contracts describe data only. Deployment concerns (`schedule`, schema names) move to the client config.
 - Contracts must validate against the official ODCS v3.1.0 JSON Schema. hsl-datacore settings live in ODCS `customProperties` with reserved, unprefixed camelCase names (`layer`, `materialization`, `dbtSchema`, `pii`, …; full list in the README). Other custom properties are kept and ignored.
-- Model packages ship **input contracts** (what the package expects) and **output contracts** (what it produces). A client satisfies inputs by mapping its sources in `client.yml`; the dbt plugin turns the mapping into `sources.yml` entries.
+- Model packages ship **input contracts** (what the package expects) and **output contracts** (what it produces). A client satisfies inputs by mapping raw tables (and columns) in `client.yml`; the dbt plugin turns each mapping into a typed input model `<package>__<input>` that the package's SQL refs, plus `sources.yml` entries. Package SQL never changes per client.
 
 ### PII attributes
 

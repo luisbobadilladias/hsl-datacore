@@ -23,6 +23,9 @@
 | 2026-10-18 | Each source is ingested into its own `raw_<source>` schema; staging contracts point at it with the `source` setting | Raw data stays separate from modelled data and per source; dbt `source()` refs follow from config |
 | 2026-10-18 | Ingestion replaces tables by default; merge only with an explicit incremental cursor | ERP tables are small for SME clients; full refresh is always correct, incremental is opt-in per table |
 | 2026-10-18 | Ingestion dependencies (dlt, drivers, pandas) are an optional `ingest` extra; client repos install it | Contract tooling and the API stay light; SQL Server driver is a separate `mssql` extra |
+| 2026-10-18 | Model packages ship inside the platform (entry-point plugins), versioned with it; no per-package version pin in `client.yml` | One version to reason about; other distributions can still register packages |
+| 2026-10-18 | Package inputs are mapped per column in `client.yml` (rename, SQL expression, or null) into generated typed input models | ERP schemas never match; analysts adapt a client in config, package SQL stays identical for every client |
+| 2026-10-18 | Package BI views live in a fixed `serving` schema | Isolation is per client database; dashboards target the same names for every client |
 | 2026-10-18 | Personal data is never auto-classified: drafts only add review hints | A false "not personal" is worse than none; the Ley 7593 inventory must reflect a human decision |
 
 ## Open

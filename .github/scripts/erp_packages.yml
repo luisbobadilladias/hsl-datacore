@@ -1,0 +1,20 @@
+
+# generic_erp_sales mapped onto the CI ERP (erp_seed.sql)
+packages:
+  - name: generic_erp_sales
+    inputs:
+      sales_lines:
+        from: erp.ventas_detalle
+        columns:
+          order_id: nro_factura
+          line_id: nro_linea
+          order_date: fecha
+          customer_id: cod_cliente
+          product_id: cod_articulo
+          quantity: cantidad
+          unit_price: precio
+          amount: cantidad * precio
+          is_cancelled: anulado = 'S'
+      customers:
+        from: erp.clientes
+        columns: {customer_id: codigo, customer_name: razon_social, customer_document: ruc, city: ciudad, segment: null}

@@ -31,7 +31,8 @@ from hsl_datacore.contracts.loader import ContractError, load_contract, validate
 from hsl_datacore.contracts.models import Contract
 from hsl_datacore.docs import build_docs_artifacts, pii_inventory_rows
 from hsl_datacore.io.filesystem import write_artifacts
-from hsl_datacore.registry import available_generators, build_artifacts
+from hsl_datacore.model_packages import available_packages, load_package, package_output_contracts
+from hsl_datacore.registry import available_generators, build_artifacts, build_client_artifacts
 from hsl_datacore.secrets import SecretError, missing_secrets, secrets_for
 from hsl_datacore.sources import SourceError, connector_class, connector_for, source_config_errors
 from hsl_datacore.sources.drafts import draft_contracts
@@ -176,6 +177,28 @@ def generate(
 
     if any_invalid:
         raise typer.Exit(code=1)
+    if ws.client and ws.client.packages and not validate_only:
+        _generate_packages(ws, out_path, full_project, dry_run, target)
+
+
+def _generate_packages(ws: Workspace, out_path: Path, full_project: bool, dry_run: bool, target: list[str] | None) -> None:
+    contracts = [_load_safe(f, ws.client) for f in ws.contract_files]
+    try:
+        artifacts = build_client_artifacts(ws.client, contracts, full_project=full_project, generators=target)
+    except (ValueError, ContractError) as e:
+        err_console.print(f"[bold red]Model packages:[/] {escape(str(e))}")
+        raise typer.Exit(code=1) from None
+    names = ", ".join(pc.name for pc in ws.client.packages)
+    table = Table("Artifact", "Path", box=box.ROUNDED, show_lines=False)
+    if dry_run:
+        for artifact in artifacts:
+            table.add_row(artifact.artifact_type, str(out_path / artifact.path))
+        console.print(f"\n[bold]Dry run[/] — model packages: {escape(names)}\n")
+    else:
+        for f in write_artifacts(artifacts, out_path):
+            table.add_row(f.artifact_type, str(f.path))
+        console.print(f"\n[bold green]✓[/] Generated model packages: [bold]{escape(names)}[/]\n")
+    console.print(table)
 
 
 @app.command("docs")
@@ -188,6 +211,7 @@ def docs(
     """
     ws = _resolve(Path(contract))
     contracts = [_load_safe(f, ws.client) for f in ws.contract_files]
+    contracts += [apply_client_defaults(c, ws.client) for c in package_output_contracts(ws.client)]
     written = write_artifacts(build_docs_artifacts(contracts), Path(output))
 
     table = Table("Artifact", "Path", box=box.ROUNDED, show_lines=False)
@@ -444,3 +468,40 @@ def ingest(
         console.print(table)
     if failed:
         raise typer.Exit(code=1)
+
+
+# ── model packages ───────────────────────────────────────────────────────────
+
+@app.command("package")
+def package(name: str | None = typer.Argument(None, help="Package name; omit to list the available packages")):
+    """
+    Show a model package's inputs and the columns to map in client.yml — or list the packages.
+    """
+    if name is None:
+        table = Table("Package", "Version", "Description", box=box.ROUNDED, show_lines=False)
+        for package_name in available_packages():
+            pkg = load_package(package_name)
+            table.add_row(pkg.name, pkg.version, escape(pkg.description))
+        console.print(table)
+        return
+    try:
+        pkg = load_package(name)
+    except ValueError as e:
+        err_console.print(f"[bold red]Error:[/] {escape(str(e))}")
+        raise typer.Exit(code=1) from None
+
+    console.print(f"[bold]{pkg.name}[/] {pkg.version}\n{escape(pkg.description)}\n")
+    for spec in pkg.inputs.values():
+        required = "[bold]required[/]" if spec.required else "[dim]optional[/]"
+        console.print(f"[bold]{spec.name}[/] ({required}) — {escape(spec.description)}")
+        table = Table("Column", "Type", "", "Description", box=box.SIMPLE, show_lines=False)
+        for col in spec.columns:
+            table.add_row(col.name, col.logicalType or "", "required" if col.required or col.primaryKey else "", escape(col.description))
+        console.print(table)
+    console.print("Outputs: " + ", ".join(c.dataset_name for c in pkg.outputs))
+    console.print(
+        "\nEnable it in client.yml (unmapped columns are taken by name):\n"
+        f"[dim]packages:\n  - name: {pkg.name}\n    inputs:\n"
+        + "".join(f"      {i}: {{from: <source>.<table>, columns: {{}}}}\n" for i in pkg.inputs)
+        + "[/]"
+    )

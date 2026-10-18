@@ -56,6 +56,10 @@ sqlite = "hsl_datacore.sources.sql:SQLiteSource"
 files = "hsl_datacore.sources.files:FilesSource"
 google_sheets = "hsl_datacore.sources.google_sheets:GoogleSheetsSource"
 
+# model packages are modules whose directory holds package.yml, inputs/, models/, outputs/
+[project.entry-points."hsl_datacore.model_packages"]
+generic_erp_sales = "hsl_datacore.model_packages.generic_erp_sales"
+
 [tool.setuptools]
 package-dir = { "" = "src" }
 
@@ -63,7 +67,13 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-hsl_datacore = ["contracts/schema/*.json"]
+hsl_datacore = [
+  "contracts/schema/*.json",
+  "model_packages/*/package.yml",
+  "model_packages/*/inputs/*.yml",
+  "model_packages/*/outputs/*.yml",
+  "model_packages/*/models/*.sql",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

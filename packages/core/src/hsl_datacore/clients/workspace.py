@@ -12,6 +12,7 @@ from pathlib import Path
 from hsl_datacore.clients.config import ClientConfig, ClientConfigError, is_client_dir, load_client_config
 from hsl_datacore.contracts.loader import ContractError, load_contract
 from hsl_datacore.contracts.models import Contract
+from hsl_datacore.model_packages import package_errors
 from hsl_datacore.registry import SECRETS_GROUP, WAREHOUSES_GROUP, discover_plugins
 from hsl_datacore.sources import source_config_errors
 
@@ -138,6 +139,7 @@ def check_workspace(path: str | Path) -> CheckResult:
             ref = contract.settings.source
             if ref and ref.split(".", 1)[0] not in source_names:
                 result.errors.append(f"{contract.dataset_name}: source '{ref}' is not a source in client.yml")
+        result.errors.extend(package_errors(ws.client, result.contracts))
         providers = discover_plugins(SECRETS_GROUP)
         if ws.client.secrets.provider not in providers:
             result.errors.append(

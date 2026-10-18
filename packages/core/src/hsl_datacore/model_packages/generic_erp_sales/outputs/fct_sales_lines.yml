@@ -1,0 +1,76 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: "urn:datacontract:generic_erp_sales:output:fct_sales_lines"
+version: 0.1.0
+status: active
+name: fct_sales_lines
+description:
+  purpose: "Sales lines excluding cancelled ones, with customer and product attributes. Grain: one row per input line."
+tags:
+- generic_erp_sales
+customProperties:
+- property: layer
+  value: mart
+schema:
+- name: fct_sales_lines
+  physicalType: table
+  properties:
+  - name: order_id
+    logicalType: string
+    description: "Invoice or order number"
+    required: true
+  - name: line_id
+    logicalType: string
+    description: "Line number within the order"
+  - name: order_date
+    logicalType: date
+    description: "Sale date"
+    required: true
+  - name: order_month
+    logicalType: date
+    description: "First day of the sale month"
+    required: true
+  - name: customer_id
+    logicalType: string
+    description: "Customer code"
+  - name: customer_name
+    logicalType: string
+    description: "Customer or company name"
+    classification: restricted
+    customProperties:
+    - property: pii
+      value:
+        category: identifier
+        access: restricted
+        purpose: sales reporting
+  - name: customer_city
+    logicalType: string
+    description: "Customer city"
+  - name: customer_segment
+    logicalType: string
+    description: "Customer segment"
+  - name: product_id
+    logicalType: string
+    description: "Product code"
+  - name: product_name
+    logicalType: string
+    description: "Product name"
+  - name: product_category
+    logicalType: string
+    description: "Product category"
+  - name: product_brand
+    logicalType: string
+    description: "Brand"
+  - name: quantity
+    logicalType: number
+    description: "Units sold"
+  - name: unit_price
+    logicalType: number
+    description: "Price per unit"
+  - name: amount
+    logicalType: number
+    description: "Line total (net of discounts)"
+    required: true
+  - name: currency
+    logicalType: string
+    description: "ISO currency code"

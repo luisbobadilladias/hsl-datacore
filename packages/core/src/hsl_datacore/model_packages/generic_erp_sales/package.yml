@@ -1,0 +1,15 @@
+name: generic_erp_sales
+version: 0.1.0
+description: >-
+  Sales analytics for any ERP: daily and monthly revenue, average ticket,
+  month-over-month growth, and sales by customer and by product.
+inputs:
+  sales_lines:
+    required: true
+    description: One row per invoice or order line (a header-only sales table works too).
+  customers:
+    required: false
+    description: One row per customer. Without it, customer names and attributes are empty.
+  products:
+    required: false
+    description: One row per product. Without it, product names and categories are empty.

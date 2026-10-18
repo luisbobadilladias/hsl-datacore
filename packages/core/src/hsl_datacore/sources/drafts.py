@@ -66,6 +66,7 @@ def draft_contract_yaml(client: ClientConfig, source: SourceConfig, table: Disco
         "  physicalType: table",
         "  properties:",
     ]
+    key = [c.name for c in table.columns if c.primary_key]
     for col in table.columns:
         lines.append(f"  - name: {col.name}")
         if col.logical_type:
@@ -76,6 +77,8 @@ def draft_contract_yaml(client: ClientConfig, source: SourceConfig, table: Disco
             lines.append(f"    description: {_q(col.description)}")
         if col.primary_key:
             lines.append("    primaryKey: true")
+            if len(key) > 1:
+                lines.append(f"    primaryKeyPosition: {key.index(col.name) + 1}")
         if not col.nullable:
             lines.append("    required: true")
         if looks_personal(col.name):

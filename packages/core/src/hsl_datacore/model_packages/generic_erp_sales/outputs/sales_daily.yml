@@ -1,0 +1,43 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: "urn:datacontract:generic_erp_sales:output:sales_daily"
+version: 0.1.0
+status: active
+name: sales_daily
+description:
+  purpose: "Daily sales. Grain: one row per sale date."
+tags:
+- generic_erp_sales
+customProperties:
+- property: layer
+  value: mart
+- property: dbtSchema
+  value: serving
+schema:
+- name: sales_daily
+  physicalType: view
+  properties:
+  - name: order_date
+    logicalType: date
+    description: "Sale date"
+    required: true
+    unique: true
+  - name: orders
+    logicalType: integer
+    description: "Distinct orders"
+    required: true
+  - name: lines
+    logicalType: integer
+    description: "Sales lines"
+    required: true
+  - name: customers
+    logicalType: integer
+    description: "Distinct customers"
+    required: true
+  - name: quantity
+    logicalType: number
+    description: "Units sold"
+  - name: revenue
+    logicalType: number
+    description: "Sales amount"
+    required: true

@@ -40,12 +40,14 @@ def _cell(value: object) -> str:
     return str(value).replace("|", "\\|").replace("\n", " ") if value not in (None, "") else ""
 
 
-def _checks(prop: ODCSProperty) -> str:
+def _checks(prop: ODCSProperty, key: list[str]) -> str:
     checks = []
     if prop.required or prop.primaryKey or prop.has_zero_rule("nullValues"):
         checks.append("required")
-    if prop.unique or prop.primaryKey or prop.has_zero_rule("duplicateValues"):
+    if prop.unique or (prop.primaryKey and len(key) == 1) or prop.has_zero_rule("duplicateValues"):
         checks.append("unique")
+    if prop.primaryKey and len(key) > 1:
+        checks.append("key: " + " + ".join(key))
     if prop.valid_values:
         checks.append("one of: " + ", ".join(map(str, prop.valid_values)))
     return "; ".join(checks)
@@ -68,6 +70,8 @@ def generate_data_dictionary(contracts: list[Contract]) -> str:
         lines.append(f"| Layer | {c.settings.layer} ({c.settings.materialization}) |")
         if server:
             lines.append(f"| Source | {server.type}: `{_cell(server.location)}` |")
+        if c.settings.source:
+            lines.append(f"| Raw table | `{_cell(c.settings.source)}` |")
         if c.tags:
             lines.append(f"| Tags | {', '.join(c.tags)} |")
         lines.append("")
@@ -84,7 +88,7 @@ def generate_data_dictionary(contracts: list[Contract]) -> str:
                 pii = prop.pii
                 personal = f"{pii.category} ({pii.access})" if pii else ""
                 lines.append(
-                    f"| `{prop.name}` | {_cell(prop.logicalType)} | {_cell(_checks(prop))} "
+                    f"| `{prop.name}` | {_cell(prop.logicalType)} | {_cell(_checks(prop, obj.primary_key))} "
                     f"| {_cell(personal)} | {_cell(prop.description)} |"
                 )
             lines.append("")

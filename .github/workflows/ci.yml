@@ -44,7 +44,7 @@ jobs:
           "$GITHUB_WORKSPACE/.venv/bin/dbt" compile --profiles-dir .
 
   # End to end on a real Postgres: client repo → add-source (ERP database + CSV) → drafted contracts
-  # → ingest (dlt) → generated project → dbt build (models + tests).
+  # → generic_erp_sales package → ingest (dlt) → generated project → dbt build (models + tests).
   dbt-postgres:
     runs-on: ubuntu-latest
     services:
@@ -70,12 +70,8 @@ jobs:
       - name: Seed the source ERP database
         run: |
           psql -h localhost -U hsl -d acme -c "create database erp"
-          psql -h localhost -U hsl -d erp -c 'create table "Ventas" ("IdVenta" int primary key, "Código Cliente" text not null,
-              "FechaVenta" timestamp, "Monto" numeric(14,2), updated_at timestamp);
-            insert into "Ventas" values (1, $$C1$$, now(), 150000, now()), (2, $$C2$$, now(), 99000.5, now());
-            create table clientes (id int primary key, nombre text, ruc text);
-            insert into clientes values (1, $$Juan$$, $$800-1$$);'
-      - name: Client repo, sources, drafted contracts
+          psql -h localhost -U hsl -d erp -v ON_ERROR_STOP=1 -f .github/scripts/erp_seed.sql
+      - name: Client repo, sources, drafted contracts, model package
         run: |
           acme="$RUNNER_TEMP/acme"
           .venv/bin/hsl-datacore new-client "$acme" --name "ACME S.A."
@@ -83,6 +79,7 @@ jobs:
           mkdir "$acme/data" && printf 'Producto;Precio\nAzúcar;1.234,5\nSal;3\n' > "$acme/data/precios.csv"
           .venv/bin/hsl-datacore add-source "$acme" postgres --name erp -o 'incremental={Ventas: updated_at}'
           .venv/bin/hsl-datacore add-source "$acme" files --name planillas -o 'files={precios: data/precios.csv}'
+          cat .github/scripts/erp_packages.yml >> "$acme/client.yml"
           .venv/bin/hsl-datacore validate "$acme" --check-secrets
       - name: Ingest
         run: |
@@ -101,3 +98,8 @@ jobs:
           "$GITHUB_WORKSPACE/.venv/bin/dbt" build --profiles-dir ..
           test "$(psql -h localhost -U hsl -d acme -tAc 'select count(*) from analytics.stg_erp__ventas')" = 2
           test "$(psql -h localhost -U hsl -d acme -tAc 'select codigo_cliente from analytics.stg_erp__ventas where id_venta = 1')" = C1
+          # generic_erp_sales: cancelled invoice excluded, growth vs previous month
+          q() { psql -h localhost -U hsl -d acme -tAc "$1"; }
+          test "$(q "select revenue::int from serving.sales_monthly where order_month = '2026-10-01'")" = 195000
+          test "$(q "select round(revenue_growth_mom, 4) from serving.sales_monthly where order_month = '2026-10-01'")" = 0.0263
+          test "$(q "select count(*) from serving.sales_by_customer where customer_name = 'Juan Pérez'")" = 1

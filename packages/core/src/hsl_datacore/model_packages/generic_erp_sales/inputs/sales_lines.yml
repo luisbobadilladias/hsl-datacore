@@ -1,0 +1,47 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: "urn:datacontract:generic_erp_sales:input:sales_lines"
+version: 0.1.0
+status: active
+name: sales_lines
+description:
+  purpose: Sales lines the package expects. One row per invoice or order line; amounts in the sale currency.
+tags:
+- generic_erp_sales
+schema:
+- name: sales_lines
+  physicalType: table
+  properties:
+  - name: order_id
+    logicalType: string
+    required: true
+    description: Invoice or order number
+  - name: line_id
+    logicalType: string
+    description: Line number within the order (empty for header-only sales)
+  - name: order_date
+    logicalType: date
+    required: true
+    description: Sale date
+  - name: customer_id
+    logicalType: string
+    description: Customer code, as in the customers input
+  - name: product_id
+    logicalType: string
+    description: Product code, as in the products input
+  - name: quantity
+    logicalType: number
+    description: Units sold
+  - name: unit_price
+    logicalType: number
+    description: Price per unit
+  - name: amount
+    logicalType: number
+    required: true
+    description: Line total (net of discounts)
+  - name: currency
+    logicalType: string
+    description: ISO currency code, e.g. PYG, USD (empty = the client's main currency)
+  - name: is_cancelled
+    logicalType: boolean
+    description: True for cancelled / voided lines, which are excluded from every metric
