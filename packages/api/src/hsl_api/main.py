@@ -1,5 +1,6 @@
 # packages/api/src/hsl_api/main.py
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 
 from fastapi import FastAPI
 
@@ -16,7 +17,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="hsl-datacore API",
     description="ODCS contract validation, storage, and code generation via REST.",
-    version="0.1.0",
+    version=version("hsl-datacore-api"),
     lifespan=lifespan,
 )
 

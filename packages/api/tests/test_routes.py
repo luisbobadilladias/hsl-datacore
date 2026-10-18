@@ -210,3 +210,9 @@ def test_pr_opens_pull_request(client: TestClient, monkeypatch):
     assert body["branch"] == "data-contract/customers_orders"
     assert len(body["files_committed"]) == 4
     assert "dbt/models/staging/customers_orders_sources.yml" in body["files_committed"]
+
+
+def test_openapi_version_matches_package(client: TestClient):
+    from importlib.metadata import version
+
+    assert client.get("/openapi.json").json()["info"]["version"] == version("hsl-datacore-api")

@@ -15,7 +15,6 @@ dependencies = [
   "pydantic>=2.0",
   "PyYAML>=6.0",
   "typer>=0.9",
-  "colorama>=0.4",
   "rich>=13.0",
 ]
 
