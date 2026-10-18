@@ -125,7 +125,6 @@ jobs:
       METABASE_DB_PASSWORD: mb-${{ github.run_id }}-${{ github.run_attempt }}
       BI_READER_PASSWORD: rd-${{ github.run_id }}-${{ github.run_attempt }}
       METABASE_ADMIN_PASSWORD: Admin-${{ github.run_id }}-${{ github.run_attempt }}
-      BACKUP_DIR: ${{ runner.temp }}/backups
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -136,6 +135,7 @@ jobs:
         run: |
           echo "WAREHOUSE_DSN=postgresql://hsl:${POSTGRES_PASSWORD}@postgres:5432/warehouse" >> "$GITHUB_ENV"
           echo "BI_READER_DSN=postgresql://bi_reader:${BI_READER_PASSWORD}@postgres:5432/warehouse" >> "$GITHUB_ENV"
+          echo "BACKUP_DIR=$RUNNER_TEMP/backups" >> "$GITHUB_ENV"
       - name: Client repo with a files source, generic_erp_sales and Metabase
         run: |
           acme="$RUNNER_TEMP/acme"
