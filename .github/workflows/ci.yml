@@ -23,7 +23,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python-version }}
-      - run: uv venv && uv pip install -e 'packages/core[dev]' -e 'packages/api[dev]'
+      - run: uv venv && uv pip install -e 'packages/core[dev,ingest]' -e 'packages/api[dev]'
       - run: .venv/bin/pytest packages/core/tests packages/api/tests -v
 
   # Generated dbt projects must actually compile, not just contain the right strings.
@@ -43,7 +43,8 @@ jobs:
           printf '%s:\n  target: ci\n  outputs:\n    ci:\n      type: duckdb\n      path: ci.duckdb\n' "$profile" > profiles.yml
           "$GITHUB_WORKSPACE/.venv/bin/dbt" compile --profiles-dir .
 
-  # End to end on a real Postgres: client repo → env secrets → generated project → dbt build (models + tests).
+  # End to end on a real Postgres: client repo → add-source (ERP database + CSV) → drafted contracts
+  # → ingest (dlt) → generated project → dbt build (models + tests).
   dbt-postgres:
     runs-on: ubuntu-latest
     services:
@@ -58,28 +59,45 @@ jobs:
           --health-cmd "pg_isready -U hsl" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       WAREHOUSE_DSN: postgresql://hsl:ci-only-password@localhost:5432/acme
+      ERP_DSN: postgresql://hsl:ci-only-password@localhost:5432/erp
       PGPASSWORD: ci-only-password
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.11"
-      - run: uv venv && uv pip install -e packages/core dbt-core dbt-postgres
-      - name: Seed source table
+      - run: uv venv && uv pip install -e 'packages/core[ingest]' dbt-core dbt-postgres
+      - name: Seed the source ERP database
         run: |
-          psql -h localhost -U hsl -d acme -c "create schema staging;
-            create table staging.customers_orders (customer_id text, order_id text, order_date date, total_amount numeric);
-            insert into staging.customers_orders values ('c1','o1','2026-10-01',150000), ('c2','o2','2026-10-02',99000.5);"
-      - name: Client repo with env secrets
+          psql -h localhost -U hsl -d acme -c "create database erp"
+          psql -h localhost -U hsl -d erp -c 'create table "Ventas" ("IdVenta" int primary key, "Código Cliente" text not null,
+              "FechaVenta" timestamp, "Monto" numeric(14,2), updated_at timestamp);
+            insert into "Ventas" values (1, $$C1$$, now(), 150000, now()), (2, $$C2$$, now(), 99000.5, now());
+            create table clientes (id int primary key, nombre text, ruc text);
+            insert into clientes values (1, $$Juan$$, $$800-1$$);'
+      - name: Client repo, sources, drafted contracts
         run: |
-          .venv/bin/hsl-datacore new-client "$RUNNER_TEMP/acme" --name "ACME S.A."
-          cp packages/core/examples/contracts/customers_orders.yml "$RUNNER_TEMP/acme/contracts/"
-          sed -i 's/provider: doppler/provider: env/' "$RUNNER_TEMP/acme/client.yml"
-          .venv/bin/hsl-datacore validate "$RUNNER_TEMP/acme" --check-secrets
+          acme="$RUNNER_TEMP/acme"
+          .venv/bin/hsl-datacore new-client "$acme" --name "ACME S.A."
+          sed -i 's/provider: doppler/provider: env/' "$acme/client.yml"
+          mkdir "$acme/data" && printf 'Producto;Precio\nAzúcar;1.234,5\nSal;3\n' > "$acme/data/precios.csv"
+          .venv/bin/hsl-datacore add-source "$acme" postgres --name erp -o 'incremental={Ventas: updated_at}'
+          .venv/bin/hsl-datacore add-source "$acme" files --name planillas -o 'files={precios: data/precios.csv}'
+          .venv/bin/hsl-datacore validate "$acme" --check-secrets
+      - name: Ingest
+        run: |
+          .venv/bin/hsl-datacore ingest "$RUNNER_TEMP/acme"
+          .venv/bin/hsl-datacore ingest "$RUNNER_TEMP/acme"   # replace / merge: no duplicates
+          test "$(psql -h localhost -U hsl -d acme -tAc 'select count(*) from raw_erp.ventas')" = 2
+          test "$(psql -h localhost -U hsl -d acme -tAc 'select sum(precio) from raw_planillas.precios')" = 1237.5
+      - name: Generate
+        run: |
           .venv/bin/hsl-datacore generate "$RUNNER_TEMP/acme" --output "$RUNNER_TEMP/out" --full-project --target dbt
           .venv/bin/python .github/scripts/connection_env.py "$RUNNER_TEMP/acme" >> "$GITHUB_ENV"
+          if grep -r ci-only-password "$RUNNER_TEMP/out" "$RUNNER_TEMP/acme"; then exit 1; fi
       - name: dbt build
         working-directory: ${{ runner.temp }}/out/dbt
         run: |
           "$GITHUB_WORKSPACE/.venv/bin/dbt" build --profiles-dir ..
-          test "$(psql -h localhost -U hsl -d acme -tAc 'select count(*) from analytics_staging.customers_orders')" = 2
+          test "$(psql -h localhost -U hsl -d acme -tAc 'select count(*) from analytics.stg_erp__ventas')" = 2
+          test "$(psql -h localhost -U hsl -d acme -tAc 'select codigo_cliente from analytics.stg_erp__ventas where id_venta = 1')" = C1

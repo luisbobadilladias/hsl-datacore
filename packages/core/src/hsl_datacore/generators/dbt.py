@@ -6,6 +6,7 @@ from hsl_datacore.artifacts import DBT_MODEL_SQL, DBT_SCHEMA_YAML, DBT_SOURCES_Y
 from hsl_datacore.contracts.models import Contract, ODCSProperty
 from hsl_datacore.generators.project import generate_dbt_project_yml, generate_gitkeep, generate_schema_name_macro
 from hsl_datacore.registry import GenerateContext
+from hsl_datacore.sources import raw_schema
 from hsl_datacore.warehouses import warehouse_for
 
 DBT_PLACEHOLDER_DIRS = ["macros", "tests", "seeds", "analyses", "snapshots"]
@@ -90,7 +91,20 @@ def _select_column(prop: ODCSProperty) -> str:
     return f"cast({prop.name} as {sql_type}) as {prop.name}" if sql_type else prop.name
 
 
+def _source_ref(contract: Contract) -> tuple[str, str, str | None]:
+    """(dbt source name, table, warehouse schema) the model reads from.
+
+    With the `source` setting it's an ingested raw table (erp.ventas → raw_erp.ventas);
+    otherwise a source named after the layer, with a table named after the model.
+    """
+    if contract.settings.source:
+        source, table = contract.settings.source.split(".", 1)
+        return source, table, raw_schema(source)
+    return contract.settings.layer, contract.dataset_name, None
+
+
 def generate_dbt_model_sql(contract: Contract) -> str:
+    source, table, _ = _source_ref(contract)
     obj = contract.primary_object
     cols = ",\n    ".join([_select_column(p) for p in obj.properties]) if obj else ""
     return f"""{{{{ config(
@@ -100,19 +114,22 @@ def generate_dbt_model_sql(contract: Contract) -> str:
 
 SELECT
     {cols}
-FROM {{{{ source('{contract.settings.layer}', '{contract.dataset_name}') }}}}
+FROM {{{{ source('{source}', '{table}') }}}}
 """
 
 
 def generate_dbt_sources_yaml(contract: Contract) -> str:
     """Generate the dbt sources.yml entry that the model's source() call resolves against."""
+    source, table, schema = _source_ref(contract)
     lines: list[str] = []
     lines.append("version: 2")
     lines.append("")
     lines.append("sources:")
-    lines.append(f"  - name: {contract.settings.layer}")
+    lines.append(f"  - name: {source}")
+    if schema:
+        lines.append(f"    schema: {schema}")
     lines.append("    tables:")
-    lines.append(f"      - name: {contract.dataset_name}")
+    lines.append(f"      - name: {table}")
     lines.append(f'        description: "{contract.purpose}"')
     return "\n".join(lines) + "\n"
 

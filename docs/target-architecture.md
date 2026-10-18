@@ -75,17 +75,19 @@ class Artifact:
     content: str
     artifact_type: str
 
-class SourceConnector(Protocol):
-    kind: str
+class SourceConnector(Protocol):   # one per source entry; options validated by Config (camelCase, strict)
+    name: str
     Config: type[BaseModel]
-    def discover(self, cfg, secrets) -> list[Contract]: ...          # draft contracts for add-source
-    def extract(self, cfg, secrets, dest: "Warehouse") -> RunResult: ...
+    requires_secret: bool
+    def __init__(self, source: SourceConfig, client_dir: Path, secrets: SecretsProvider | None): ...
+    def discover(self) -> list[DiscoveredTable]: ...  # → draft contracts (sources/drafts.py) for add-source
+    def dlt_source(self) -> Any: ...                  # dlt source/resources; ingest.py runs the pipeline
 
 class Warehouse(Protocol):
     name: str
     def dbt_profiles_yml(self, profile: str, schema: str) -> str: ...  # env_var() references only
     def connection_env(self, client, secrets) -> dict[str, str]: ...   # values for those env vars, at run time
-    # dlt destination added with ingestion (step 6)
+    def dlt_destination(self, client, secrets) -> Any: ...             # where ingestion loads raw_<source>
 
 class Generator(Protocol):
     def generate(self, contract: Contract, ctx: Context) -> list[Artifact]: ...
@@ -203,7 +205,8 @@ Every `hsl run` writes a row to a run-log table in the client warehouse (start, 
 | Command | Does |
 |---|---|
 | `hsl-datacore new-client <dir> --name … --profile small` | Scaffolds a client repo *(done)* |
-| `hsl-datacore add-source <client> <type>` | Configures a source; `discover` writes draft contracts |
+| `hsl-datacore add-source <client> <type> --name …` | Adds a source to `client.yml` and drafts a contract per table *(done)*; `discover <client> <source>` re-drafts new tables |
+| `hsl-datacore ingest <client>` | Loads sources into `raw_<source>` with dlt *(done)*; becomes the first step of `run` |
 | `hsl-datacore validate <client>` | Config, contracts, cross-contract checks *(done)*; package input mappings, secret references later |
 | `hsl-datacore run <client>` | Ingest → dbt build → tests → alerts |
 | `hsl-datacore docs <client>` | Data dictionary, PII inventory *(done)*; lineage later |

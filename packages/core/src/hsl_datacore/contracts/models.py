@@ -13,9 +13,10 @@ but ignored, so clients can add their own.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 # ── reserved customProperties ──────────────────────────────────────────────
 
@@ -27,7 +28,10 @@ CONTRACT_SETTINGS = {
     "schedule": "schedule",
     "freshnessSlaHours": "freshness_sla_hours",
     "partitionBy": "partition_by",
+    "source": "source",
 }
+
+SOURCE_REF = re.compile(r"^[a-z][a-z0-9_]{0,62}\.[A-Za-z0-9_]+$")
 
 # property-level customProperty holding personal-data attributes
 PROPERTY_PII = "pii"
@@ -157,6 +161,15 @@ class ContractSettings(BaseModel):
     freshness_sla_hours: int | None = None
     # Partitioning: column name to partition dbt incremental models by
     partition_by: str | None = None
+    # Raw table the model reads, as `<source name>.<table>` (a client.yml source, ingested into raw_<source>)
+    source: str | None = None
+
+    @field_validator("source")
+    @classmethod
+    def _source_ref(cls, value: str | None) -> str | None:
+        if value is not None and not SOURCE_REF.match(value):
+            raise ValueError("must be '<source name>.<table>', e.g. erp.ventas")
+        return value
 
 
 class Contract(_ODCSModel):
@@ -190,7 +203,9 @@ class Contract(_ODCSModel):
         except ValidationError as e:
             reverse = {v: k for k, v in CONTRACT_SETTINGS.items()}
             problems = "; ".join(
-                f"customProperties.{reverse.get(str(err['loc'][0]), err['loc'][0])}: {err['msg']}" for err in e.errors()
+                f"customProperties.{reverse.get(str(err['loc'][0]), err['loc'][0])}: "
+                f"{err['msg'].removeprefix('Value error, ')}"
+                for err in e.errors()
             )
             raise ValueError(f"Invalid hsl-datacore setting — {problems}") from None
         return self

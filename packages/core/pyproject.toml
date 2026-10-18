@@ -20,7 +20,18 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+# source connectors + ingestion (dlt); client repos install the platform with this extra
+ingest = [
+  "dlt[postgres]>=1.5",
+  "sqlalchemy>=2.0",
+  "pymysql[rsa]>=1.1",
+  "pandas>=2.0",
+  "openpyxl>=3.1",
+  "pyarrow>=14",
+  "google-auth>=2.20",
+]
+mssql = ["pymssql>=2.3"]
+dev = ["pytest>=7.0", "dlt[duckdb]>=1.5"]
 
 [project.scripts]
 hsl-datacore = "hsl_datacore.cli.main:app"
@@ -36,6 +47,14 @@ postgres = "hsl_datacore.warehouses.postgres:PostgresWarehouse"
 [project.entry-points."hsl_datacore.secrets"]
 env = "hsl_datacore.secrets.env:EnvSecrets"
 doppler = "hsl_datacore.secrets.doppler:DopplerSecrets"
+
+[project.entry-points."hsl_datacore.sources"]
+postgres = "hsl_datacore.sources.sql:PostgresSource"
+mysql = "hsl_datacore.sources.sql:MySQLSource"
+mssql = "hsl_datacore.sources.sql:MSSQLSource"
+sqlite = "hsl_datacore.sources.sql:SQLiteSource"
+files = "hsl_datacore.sources.files:FilesSource"
+google_sheets = "hsl_datacore.sources.google_sheets:GoogleSheetsSource"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

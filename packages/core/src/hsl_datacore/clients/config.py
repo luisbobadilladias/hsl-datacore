@@ -78,7 +78,7 @@ class SecretsConfig(_ConfigModel):
 
 
 class SourceConfig(BaseModel):
-    """A data source. Connector-specific fields are allowed; they're validated by the connector (step 6)."""
+    """A data source. Connector-specific keys are kept as extras and validated by the connector (sources/)."""
     model_config = ConfigDict(extra="allow")
 
     name: str
@@ -161,3 +161,38 @@ def load_client_config(client_dir: str | Path) -> ClientConfig:
 
 def is_client_dir(path: str | Path) -> bool:
     return (Path(path) / CLIENT_FILE).is_file()
+
+
+def add_source_entry(text: str, entry: dict[str, Any]) -> str:
+    """
+    client.yml text with `entry` appended to its `sources` list, keeping the rest of
+    the file (comments included) as is. The caller validates the result.
+    """
+    item = yaml.safe_dump([entry], sort_keys=False, allow_unicode=True, default_flow_style=False)
+    lines = text.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        if re.match(r"^sources\s*:\s*\[\s*\]\s*(#.*)?$", line.rstrip("\n")):
+            lines[i] = "sources:\n" + _indent(item, "  ")
+            return "".join(lines)
+        if re.match(r"^sources\s*:\s*(#.*)?$", line.rstrip("\n")):
+            end = i + 1
+            indent = None
+            for j in range(i + 1, len(lines)):
+                stripped = lines[j].strip()
+                if lines[j][:1] not in (" ", "-", "\t", "\n", "#") and stripped:
+                    break  # next top-level key
+                if stripped and not stripped.startswith("#"):
+                    end = j + 1
+                    if indent is None and stripped.startswith("-"):
+                        indent = lines[j][: len(lines[j]) - len(lines[j].lstrip())]
+            block = _indent(item, indent if indent is not None else "  ")
+            if end > 0 and not lines[end - 1].endswith("\n"):
+                lines[end - 1] += "\n"
+            lines.insert(end, block)
+            return "".join(lines)
+    sep = "" if not text or text.endswith("\n") else "\n"
+    return f"{text}{sep}\nsources:\n{_indent(item, '  ')}"
+
+
+def _indent(text: str, prefix: str) -> str:
+    return "".join(prefix + line for line in text.splitlines(keepends=True))

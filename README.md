@@ -63,7 +63,7 @@ docker compose up
 ```bash
 cd packages/core
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e .
+pip install -e '.[ingest]'   # ingest: source connectors (dlt); omit for contracts/generators only
 
 # Generate dbt + Airflow files from a single contract
 hsl-datacore generate examples/contracts/customers_orders.yml
@@ -88,9 +88,24 @@ hsl-datacore docs examples/contracts/ --output ./generated_docs
 
 # Client repos: scaffold one, add contracts, validate (and resolve secrets), generate
 hsl-datacore new-client ../acme-data --name "ACME S.A." --profile small
+hsl-datacore add-source ../acme-data postgres --name erp   # adds the source, drafts a contract per table
+hsl-datacore add-source ../acme-data files --name planillas -o 'files={metas: data/metas.xlsx}'
 hsl-datacore validate ../acme-data --check-secrets   # needs $DOPPLER_TOKEN (provider: doppler)
+hsl-datacore ingest ../acme-data                    # load sources into raw_<source> schemas (dlt)
 hsl-datacore generate ../acme-data --full-project   # client defaults fill dbtSchema/schedule
 ```
+
+Source connectors and ingestion need the `ingest` extra (`pip install 'hsl-datacore[ingest]'`; add `mssql` for SQL Server). New client repos pin the platform with it.
+
+### Sources
+
+| `type` | Secret | Options |
+|---|---|---|
+| `postgres`, `mysql`, `mssql`, `sqlite` | connection URL (`postgresql://user:pass@host:5432/db`) | `schema`, `tables`, `incremental: {table: cursor_column}` |
+| `files` | — | `files: {table: path or glob}` (CSV, Excel), `sheet`, `delimiter`, `decimal` |
+| `google_sheets` | service account JSON key | `spreadsheet` (id), `sheets` |
+
+Each source lands in its own schema, `raw_<name>`. Tables are fully replaced on each run; tables with an `incremental` cursor are merged on their primary key. Table and column names are normalized to snake_case without accents (`Código Cliente` → `codigo_cliente`). Draft contracts (`stg_<source>__<table>`, `status: draft`) carry types, primary keys and hints for columns that may hold personal data; review them before use.
 
 ### Option C — API standalone
 
@@ -172,6 +187,7 @@ schema:
 | Contract | `schedule` | cron or Airflow preset | `@daily` |
 | Contract | `freshnessSlaHours` | integer | — |
 | Contract | `partitionBy` | column name | — |
+| Contract | `source` | `<source>.<table>`: the ingested raw table the model reads | model reads `source('<layer>', '<model>')` |
 | Column | `pii` | `{category, access: public\|internal\|restricted, retention, purpose}` | — |
 
 ### ODCS → dbt test mapping
@@ -217,13 +233,7 @@ DataCore will create a branch `data-contract/customers_orders`, commit the gener
 ## Running Tests
 
 ```bash
-# Core (44 tests)
-cd packages/core && pytest tests/ -v
-
-# API (16 tests)
-cd packages/api && pytest tests/ -v
-
-# Both from repo root
+pip install -e 'packages/core[dev,ingest]' -e 'packages/api[dev]'
 pytest packages/core/tests/ packages/api/tests/ -v
 ```
 

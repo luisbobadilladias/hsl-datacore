@@ -13,6 +13,7 @@ from hsl_datacore.clients.config import ClientConfig, ClientConfigError, is_clie
 from hsl_datacore.contracts.loader import ContractError, load_contract
 from hsl_datacore.contracts.models import Contract
 from hsl_datacore.registry import SECRETS_GROUP, WAREHOUSES_GROUP, discover_plugins
+from hsl_datacore.sources import source_config_errors
 
 
 class WorkspaceError(ValueError):
@@ -130,6 +131,13 @@ def check_workspace(path: str | Path) -> CheckResult:
                 f"client.yml: warehouse '{ws.client.warehouse_type}' is not available "
                 f"(installed: {', '.join(sorted(warehouses))})"
             )
+        for source in ws.client.sources:
+            result.errors.extend(f"client.yml: source '{source.name}': {err}" for err in source_config_errors(source))
+        source_names = {s.name for s in ws.client.sources}
+        for contract in result.contracts:
+            ref = contract.settings.source
+            if ref and ref.split(".", 1)[0] not in source_names:
+                result.errors.append(f"{contract.dataset_name}: source '{ref}' is not a source in client.yml")
         providers = discover_plugins(SECRETS_GROUP)
         if ws.client.secrets.provider not in providers:
             result.errors.append(

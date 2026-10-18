@@ -1,4 +1,5 @@
 # src/hsl_datacore/warehouses/postgres.py
+from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from hsl_datacore.clients.config import ClientConfig
@@ -37,7 +38,7 @@ class PostgresWarehouse:
       threads: 4
 """
 
-    def connection_env(self, client: ClientConfig, secrets: SecretsProvider) -> dict[str, str]:
+    def _dsn(self, client: ClientConfig, secrets: SecretsProvider) -> str:
         dsn = secrets.get(client.warehouse.secret)
         url = urlparse(dsn)
         if url.scheme not in ("postgres", "postgresql") or not url.hostname or not url.path.strip("/"):
@@ -45,6 +46,15 @@ class PostgresWarehouse:
             raise SecretError(
                 f"secret '{client.warehouse.secret}' must be a URL like postgresql://user:password@host:5432/dbname"
             )
+        return dsn
+
+    def dlt_destination(self, client: ClientConfig, secrets: SecretsProvider) -> Any:
+        import dlt
+
+        return dlt.destinations.postgres(credentials=self._dsn(client, secrets))
+
+    def connection_env(self, client: ClientConfig, secrets: SecretsProvider) -> dict[str, str]:
+        url = urlparse(self._dsn(client, secrets))
         env = {
             f"{ENV_PREFIX}HOST": url.hostname,
             f"{ENV_PREFIX}PORT": str(url.port or 5432),

@@ -71,9 +71,15 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 - [x] Verified end to end on real Postgres (local + new `dbt-postgres` CI job): client repo → env secrets → generated project → `dbt build`, models and tests pass
 - Moved to step 6: dlt destination (belongs with ingestion). Schema naming: not needed — each client has its own database, so schemas need no client prefix
 
-### 6. Source connectors `[ ]`
-- [ ] dlt-based `sql` (Postgres, MySQL, SQL Server), `files` (Excel, CSV, Google Sheets)
-- [ ] `hsl add-source` with `discover` → draft contracts
+### 6. Source connectors `[x]`
+- [x] `hsl_datacore.sources` plugins on dlt: `postgres`, `mysql`, `mssql`, `sqlite` (SQLAlchemy reflection + dlt `sql_database`), `files` (CSV/Excel via pandas; Spanish-locale CSV detected), `google_sheets` (Sheets API, service account). Optional `ingest` extra; importing a connector needs no drivers
+- [x] Postgres warehouse `dlt_destination()`; each source lands in `raw_<source>`; full replace by default, `incremental: {table: cursor}` merges on the primary key
+- [x] Names normalized like dlt's snake_case but accent-stripped (`Código` → `codigo`, not `c_digo`), shared by discovery and loading
+- [x] `add-source` (validates, discovers, then writes `client.yml` + drafts; nothing written on failure), `discover` (new tables only unless `--force`), `ingest`
+- [x] Draft contracts: types, primary keys → tests, `source` setting (`erp.ventas` → dbt `source('erp', 'ventas')` with `schema: raw_erp`), personal-data review hints
+- [x] `validate` checks source options and that contracts' `source` names a configured source
+- [x] CI `dbt-postgres` job now runs the whole flow: Postgres ERP + Spanish CSV → `add-source` → `ingest` ×2 (no duplicates) → `generate` → `dbt build`
+- [ ] Google Sheets verified against a real spreadsheet (only tested with a mocked API)
 
 ### 7. First model package `[ ]`
 - [ ] `generic_erp_sales`: input/output contracts, dbt models, `serving` views

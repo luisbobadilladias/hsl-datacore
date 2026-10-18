@@ -5,6 +5,11 @@ All notable changes to hsl-datacore. Versions follow [semver](https://semver.org
 ## Unreleased
 
 ### Added
+- Source connectors (`hsl_datacore.sources` plugins, `ingest` extra): `postgres`, `mysql`, `mssql`, `sqlite`, `files` (CSV/Excel), `google_sheets`.
+- `add-source` (adds a source to `client.yml` and drafts a contract per table), `discover`, and `ingest` (dlt → `raw_<source>` schemas; replace by default, `incremental` merge per table).
+- Contract setting `source` (`erp.ventas`): the model reads the ingested raw table.
+- `validate` checks source options and contract `source` references.
+- New client repos pin `hsl-datacore[ingest]`.
 - Secrets providers (`hsl_datacore.secrets` plugins): `env` and `doppler` (API, `$DOPPLER_TOKEN`); `client.yml` `secrets:` block; new client repos default to Doppler.
 - Warehouse adapters (`hsl_datacore.warehouses` plugins): `postgres`. `profiles.yml` holds only `env_var()` references; `warehouse.secret` (default `warehouse_dsn`) is a Postgres URL resolved at run time.
 - `validate --check-secrets`; `validate` rejects warehouse types / secrets providers that aren't installed.

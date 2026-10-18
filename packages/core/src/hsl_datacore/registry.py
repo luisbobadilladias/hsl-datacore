@@ -3,13 +3,13 @@
 Plugin registry.
 
 Plugins are classes discovered through entry-point groups, so a new generator,
-warehouse, or secrets provider is added by registering it in a package's
+warehouse, secrets provider, or source connector is added by registering it in a package's
 pyproject.toml — the CLI and API never import plugins directly:
 
     [project.entry-points."hsl_datacore.generators"]
     dbt = "hsl_datacore.generators.dbt:DbtGenerator"
 
-Groups: hsl_datacore.generators, hsl_datacore.warehouses, hsl_datacore.secrets
+Groups: hsl_datacore.generators, hsl_datacore.warehouses, hsl_datacore.secrets, hsl_datacore.sources
 """
 from dataclasses import dataclass
 from importlib.metadata import entry_points
@@ -22,6 +22,7 @@ from hsl_datacore.contracts.models import Contract
 GENERATORS_GROUP = "hsl_datacore.generators"
 WAREHOUSES_GROUP = "hsl_datacore.warehouses"
 SECRETS_GROUP = "hsl_datacore.secrets"
+SOURCES_GROUP = "hsl_datacore.sources"
 
 
 def discover_plugins(group: str) -> dict[str, type]:

@@ -20,6 +20,10 @@
 | 2026-10-18 | Validate with the bundled ODCS JSON Schema instead of `datacontract-cli` | Works offline and in Docker with one small dependency (`jsonschema`) |
 | 2026-10-18 | Client configs live in their own repos, pinning a tagged hsl-datacore version; the platform repo stays generic | Platform repo is private and may be forked; client repos install it by VCS URL (configurable per fork) |
 | 2026-10-18 | Contracts may set `dbtSchema`/`schedule`; client `defaults` fill them when unset | Reusable contracts (e.g. in model packages) leave them out; per-client values live in `client.yml` |
+| 2026-10-18 | Each source is ingested into its own `raw_<source>` schema; staging contracts point at it with the `source` setting | Raw data stays separate from modelled data and per source; dbt `source()` refs follow from config |
+| 2026-10-18 | Ingestion replaces tables by default; merge only with an explicit incremental cursor | ERP tables are small for SME clients; full refresh is always correct, incremental is opt-in per table |
+| 2026-10-18 | Ingestion dependencies (dlt, drivers, pandas) are an optional `ingest` extra; client repos install it | Contract tooling and the API stay light; SQL Server driver is a separate `mssql` extra |
+| 2026-10-18 | Personal data is never auto-classified: drafts only add review hints | A false "not personal" is worse than none; the Ley 7593 inventory must reflect a human decision |
 
 ## Open
 

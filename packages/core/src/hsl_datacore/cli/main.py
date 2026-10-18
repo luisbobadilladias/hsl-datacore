@@ -9,7 +9,16 @@ from rich.markup import escape
 from rich.rule import Rule
 from rich.table import Table
 
-from hsl_datacore.clients.config import ClientConfig, ClientConfigError, parse_client_config
+from hsl_datacore.clients.config import (
+    CLIENT_FILE,
+    ClientConfig,
+    ClientConfigError,
+    SourceConfig,
+    add_source_entry,
+    is_client_dir,
+    load_client_config,
+    parse_client_config,
+)
 from hsl_datacore.clients.scaffold import build_client_scaffold, is_empty_dir, platform_source
 from hsl_datacore.clients.workspace import (
     Workspace,
@@ -23,7 +32,9 @@ from hsl_datacore.contracts.models import Contract
 from hsl_datacore.docs import build_docs_artifacts, pii_inventory_rows
 from hsl_datacore.io.filesystem import write_artifacts
 from hsl_datacore.registry import available_generators, build_artifacts
-from hsl_datacore.secrets import SecretError, missing_secrets
+from hsl_datacore.secrets import SecretError, missing_secrets, secrets_for
+from hsl_datacore.sources import SourceError, connector_class, connector_for, source_config_errors
+from hsl_datacore.sources.drafts import draft_contracts
 
 app = typer.Typer(help="hsl-datacore – ODCS contracts → dbt, Airflow, and docs", add_completion=False)
 console = Console()
@@ -262,3 +273,174 @@ def new_client(
     console.print(f"\n[bold green]✓[/] Created client [bold]{client_id or target.resolve().name}[/]\n")
     console.print(table)
     console.print(f"\nNext: add ODCS contracts to {target / 'contracts'}, then run [bold]hsl-datacore validate {target}[/]")
+
+
+# ── sources ──────────────────────────────────────────────────────────────────
+
+def _client_dir(path: str) -> tuple[Path, ClientConfig]:
+    client_dir = Path(path)
+    if not is_client_dir(client_dir):
+        err_console.print(f"[bold red]Error:[/] {escape(str(client_dir))} is not a client directory (no {CLIENT_FILE})")
+        raise typer.Exit(code=1)
+    try:
+        return client_dir, load_client_config(client_dir)
+    except ClientConfigError as e:
+        err_console.print(f"[bold red]Invalid {CLIENT_FILE}:[/]")
+        _print_errors(e.errors)
+        raise typer.Exit(code=1) from None
+
+
+def _find_source(client: ClientConfig, name: str) -> SourceConfig:
+    for source in client.sources:
+        if source.name == name:
+            return source
+    available = ", ".join(s.name for s in client.sources) or "none"
+    err_console.print(f"[bold red]Error:[/] no source '{escape(name)}' in {CLIENT_FILE} (sources: {escape(available)})")
+    raise typer.Exit(code=1)
+
+
+def _parse_options(options: list[str]) -> dict:
+    parsed = {}
+    for option in options:
+        key, sep, value = option.partition("=")
+        if not sep or not key:
+            err_console.print(f"[bold red]Error:[/] option must be key=value, got '{escape(option)}'")
+            raise typer.Exit(code=1)
+        try:
+            parsed[key.strip()] = yaml.safe_load(value)  # tables=[a, b] → list, files={t: x.csv} → mapping
+        except yaml.YAMLError:
+            err_console.print(f"[bold red]Error:[/] option {escape(key)}: invalid value '{escape(value)}'")
+            raise typer.Exit(code=1) from None
+    return parsed
+
+
+def _discover_drafts(client_dir: Path, client: ClientConfig, source: SourceConfig, force: bool) -> list:
+    """Discover a source and write draft contracts; returns the drafts written."""
+    try:
+        secrets = secrets_for(client) if source.secret else None
+        tables = connector_for(source, client_dir, secrets).discover()
+    except (SourceError, SecretError) as e:
+        err_console.print(f"[bold red]Discovery failed:[/] {escape(str(e))}")
+        raise typer.Exit(code=1) from None
+
+    contracts_dir = client_dir / client.contracts
+    drafts = list(zip(tables, draft_contracts(client, source, tables), strict=True))
+    new = [(t, a) for t, a in drafts if force or not (contracts_dir / a.path).exists()]
+    written = write_artifacts([a for _, a in new], contracts_dir)
+
+    console.print(f"\n[bold green]✓[/] Discovered {len(tables)} table(s) in [bold]{escape(source.name)}[/]\n")
+    if written:
+        table = Table("Draft contract", "Columns", box=box.ROUNDED, show_lines=False)
+        for (t, _), f in zip(new, written, strict=True):
+            table.add_row(str(f.path.relative_to(client_dir)), str(len(t.columns)))
+        console.print(table)
+    for _, artifact in [d for d in drafts if d not in new]:
+        console.print(f"[yellow]![/] kept existing {escape(str(contracts_dir / artifact.path))} (--force to overwrite)")
+    return written
+
+
+@app.command("add-source")
+def add_source(
+    client_path: str = typer.Argument(..., help="Client directory"),
+    source_type: str = typer.Argument(..., help="Source type: postgres, mysql, mssql, sqlite, files, google_sheets, …"),
+    name: str = typer.Option(..., "--name", help="Source name (lowercase), e.g. erp — raw tables land in raw_<name>"),
+    secret: str | None = typer.Option(
+        None, "--secret", help="Secret name holding the credentials; default: <name>_dsn for databases"
+    ),
+    option: list[str] | None = typer.Option(
+        None, "--option", "-o", help="Connector option key=value (repeatable), e.g. -o 'tables=[ventas, clientes]'"
+    ),
+    discover: bool = typer.Option(True, "--discover/--no-discover", help="Connect and draft a contract per table"),
+    force: bool = typer.Option(False, "--force", help="Overwrite existing draft contracts"),
+):
+    """
+    Add a data source to client.yml and draft a contract for each of its tables.
+    """
+    client_dir, client = _client_dir(client_path)
+    if any(s.name == name for s in client.sources):
+        err_console.print(f"[bold red]Error:[/] source '{escape(name)}' already exists — re-run discovery with "
+                          f"[bold]hsl-datacore discover {escape(client_path)} {escape(name)}[/]")
+        raise typer.Exit(code=1)
+    try:
+        cls = connector_class(source_type)
+    except ValueError as e:
+        err_console.print(f"[bold red]Error:[/] {escape(str(e))}")
+        raise typer.Exit(code=1) from None
+
+    entry = {"name": name, "type": source_type}
+    if secret or cls.requires_secret:
+        entry["secret"] = secret or f"{name}_dsn"
+    entry.update(_parse_options(option or []))
+
+    # validate the new client.yml before connecting or writing anything
+    client_file = client_dir / CLIENT_FILE
+    new_text = add_source_entry(client_file.read_text(), entry)
+    try:
+        updated = parse_client_config(yaml.safe_load(new_text))
+    except (ClientConfigError, yaml.YAMLError) as e:
+        err_console.print("[bold red]Invalid source:[/]")
+        _print_errors(getattr(e, "errors", [str(e)]))
+        raise typer.Exit(code=1) from None
+    source = updated.sources[-1]
+    errors = source_config_errors(source)
+    if errors or [s.name for s in updated.sources] != [s.name for s in client.sources] + [name]:
+        err_console.print("[bold red]Invalid source:[/]")
+        _print_errors(errors or [f"could not add the source to {CLIENT_FILE} automatically — add it by hand"])
+        raise typer.Exit(code=1)
+
+    if discover:
+        _discover_drafts(client_dir, updated, source, force)
+    client_file.write_text(new_text)
+    console.print(f"[bold green]✓[/] Added source [bold]{escape(name)}[/] ({escape(source_type)}) to {CLIENT_FILE}")
+    if source.secret:
+        console.print(f"[dim]Credentials: secret [bold]{escape(source.secret)}[/] in {client.secrets.provider}[/]")
+
+
+@app.command("discover")
+def discover_source(
+    client_path: str = typer.Argument(..., help="Client directory"),
+    source_name: str = typer.Argument(..., help="Source name from client.yml"),
+    force: bool = typer.Option(False, "--force", help="Overwrite existing draft contracts"),
+):
+    """
+    Re-read a source's tables and draft contracts for any that don't have one yet.
+    """
+    client_dir, client = _client_dir(client_path)
+    _discover_drafts(client_dir, client, _find_source(client, source_name), force)
+
+
+@app.command("ingest")
+def ingest(
+    client_path: str = typer.Argument(..., help="Client directory"),
+    source_name: list[str] | None = typer.Option(None, "--source", "-s", help="Only this source (repeatable)"),
+):
+    """
+    Load the client's sources into the warehouse (raw_<source> schemas) with dlt.
+    """
+    from hsl_datacore.ingest import ingest_source
+
+    client_dir, client = _client_dir(client_path)
+    sources = [_find_source(client, n) for n in source_name] if source_name else client.sources
+    if not sources:
+        err_console.print(f"[bold red]Error:[/] no sources in {CLIENT_FILE} — add one with hsl-datacore add-source")
+        raise typer.Exit(code=1)
+
+    failed = False
+    secrets = secrets_for(client)
+    for source in sources:
+        try:
+            result = ingest_source(client, client_dir, source, secrets)
+        except (SourceError, SecretError) as e:
+            failed = True
+            err_console.print(f"[bold red]✗[/] {escape(source.name)}: {escape(str(e))}")
+            continue
+        if not result.rows:
+            console.print(f"[bold green]✓[/] {escape(source.name)}: no new rows")
+            continue
+        table = Table("Table", "Rows", box=box.ROUNDED, show_lines=False)
+        for name, rows in sorted(result.rows.items()):
+            table.add_row(f"{result.schema}.{name}", str(rows))
+        console.print(f"\n[bold green]✓[/] Loaded [bold]{escape(source.name)}[/]\n")
+        console.print(table)
+    if failed:
+        raise typer.Exit(code=1)

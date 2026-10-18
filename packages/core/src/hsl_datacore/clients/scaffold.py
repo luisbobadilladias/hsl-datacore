@@ -52,17 +52,20 @@ defaults:
 
 # Data sources. Credentials are referenced by secret name and resolved by the
 # secrets manager — never put passwords or connection strings here.
+# Add them with `hsl-datacore add-source`, which also drafts a contract per table.
 sources: []
 #  - name: erp
-#    type: postgres
-#    secret: erp_dsn
+#    type: postgres               # postgres | mysql | mssql | sqlite | files | google_sheets
+#    secret: erp_dsn              # postgresql://readonly:password@host:5432/erp
+#    tables: [ventas, clientes]   # optional; every table otherwise
 """
 
 
 def _requirements(source: str, platform_version: str) -> str:
     return f"""\
 # Pinned hsl-datacore platform version for this client. Upgrade deliberately.
-hsl-datacore @ {source}@v{platform_version}#subdirectory=packages/core
+# SQL Server sources: use hsl-datacore[ingest,mssql].
+hsl-datacore[ingest] @ {source}@v{platform_version}#subdirectory=packages/core
 """
 
 
@@ -77,7 +80,9 @@ config (`{CLIENT_FILE}`) and ODCS v3.1.0 contracts (`contracts/`). No data and n
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
+hsl-datacore add-source . postgres --name erp   # add a source + draft a contract per table
 hsl-datacore validate .                 # client.yml + every contract
+hsl-datacore ingest .                   # load every source into the warehouse (raw_<source>)
 hsl-datacore generate . --dry-run       # what would be generated
 hsl-datacore generate . --full-project  # dbt + Airflow files → ./generated_project
 hsl-datacore docs .                     # data dictionary + personal-data inventory → ./generated_docs
