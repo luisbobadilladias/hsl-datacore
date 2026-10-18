@@ -28,7 +28,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done
 - [x] CLI `--target/-t` selects generators (e.g. dbt only)
 - Output still byte-identical to step 0. Artifact order is now by generator name (Airflow DAG listed first).
 
-### 3. Contract model: valid ODCS v3.1.0 `[~]`
+### 3. Contract model: valid ODCS v3.1.0 `[x]`
 
 Validating the five example contracts against the official ODCS v3.1.0 JSON Schema (`additionalProperties: false` at the top level) gives 14–21 errors each. The current format is ODCS-like, not ODCS. Required changes:
 
@@ -51,7 +51,7 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 - [x] Map `required`/`primaryKey`/`nullValues`, `invalidValues`+`validValues`, `unique`/`primaryKey`/`duplicateValues` to dbt tests
 - [x] PII attributes per column (ODCS `classification` + `pii` customProperty: category, access, retention, purpose)
 - [x] `--validate-only` and `POST /contracts/validate` use the bundled schema (no `datacontract-cli` needed); CLI exits 1 on invalid contracts
-- [ ] `hsl docs`: data dictionary + PII inventory
+- [x] `hsl-datacore docs`: data dictionary (`data_dictionary.md`) + PII inventory (`pii_inventory.csv`) across contracts. Inventory fields still to be confirmed with legal counsel for Ley 7593
 - Moved to step 5: use column `logicalType` in generated models (casts are warehouse-specific)
 
 ### 4. Client config `[ ]`

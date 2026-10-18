@@ -9,19 +9,19 @@ from rich.table import Table
 
 from hsl_datacore.contracts.loader import ContractError, load_contract, validate_contract
 from hsl_datacore.contracts.models import Contract
+from hsl_datacore.docs import build_docs_artifacts, pii_inventory_rows
 from hsl_datacore.io.filesystem import write_artifacts
 from hsl_datacore.registry import available_generators, build_artifacts
 
-app = typer.Typer(help="hsl-datacore – ODCS contracts → dbt + Airflow", add_completion=False)
+app = typer.Typer(help="hsl-datacore – ODCS contracts → dbt, Airflow, and docs", add_completion=False)
 console = Console()
 err_console = Console(stderr=True)
 
 
 @app.callback()
 def main() -> None:
-    """hsl-datacore – ODCS contracts → dbt + Airflow"""
-    # A callback keeps Typer in multi-command mode, so `hsl-datacore generate …` works
-    # even while `generate` is the only command.
+    """hsl-datacore – ODCS contracts → dbt, Airflow, and docs"""
+    # A callback keeps Typer in multi-command mode even if only one command is registered.
 
 
 def _print_errors(errors: list[str]) -> None:
@@ -61,6 +61,20 @@ def _print_verbose(contract_obj: Contract) -> None:
     console.print(details)
 
 
+def _resolve_contract_files(contract_path: Path) -> list[Path]:
+    """A single contract file, or every .yml/.yaml file in a directory."""
+    if not contract_path.exists():
+        err_console.print(f"[bold red]Error:[/] Path not found: {contract_path}")
+        raise typer.Exit(code=1)
+    if contract_path.is_dir():
+        contract_files = sorted(contract_path.glob("*.yml")) + sorted(contract_path.glob("*.yaml"))
+        if not contract_files:
+            err_console.print(f"[bold red]Error:[/] No .yml files found in {contract_path}")
+            raise typer.Exit(code=1)
+        return contract_files
+    return [contract_path]
+
+
 @app.command("generate")
 def generate(
     contract: str = typer.Argument(..., help="Path to ODCS contract YAML or directory of contracts"),
@@ -86,19 +100,7 @@ def generate(
         )
         raise typer.Exit(code=1)
 
-    if not contract_path.exists():
-        err_console.print(f"[bold red]Error:[/] Path not found: {contract_path}")
-        raise typer.Exit(code=1)
-
-    # ── resolve contract files ────────────────────────────────────────
-    if contract_path.is_dir():
-        contract_files: list[Path] = sorted(contract_path.glob("*.yml")) + sorted(contract_path.glob("*.yaml"))
-        if not contract_files:
-            err_console.print(f"[bold red]Error:[/] No .yml files found in {contract_path}")
-            raise typer.Exit(code=1)
-    else:
-        contract_files = [contract_path]
-
+    contract_files = _resolve_contract_files(contract_path)
     out_path = Path(output)
     any_invalid = False
 
@@ -145,3 +147,22 @@ def generate(
 
     if any_invalid:
         raise typer.Exit(code=1)
+
+
+@app.command("docs")
+def docs(
+    contract: str = typer.Argument(..., help="Path to ODCS contract YAML or directory of contracts"),
+    output: str = typer.Option("./generated_docs", help="Output directory"),
+):
+    """
+    Generate a data dictionary (Markdown) and a personal-data inventory (CSV) across contracts.
+    """
+    contracts = [_load_safe(f) for f in _resolve_contract_files(Path(contract))]
+    written = write_artifacts(build_docs_artifacts(contracts), Path(output))
+
+    table = Table("Artifact", "Path", box=box.ROUNDED, show_lines=False)
+    for f in written:
+        table.add_row(f.artifact_type, str(f.path))
+    pii_columns = len(pii_inventory_rows(contracts))
+    console.print(f"\n[bold green]✓[/] Documented {len(contracts)} contract(s), {pii_columns} personal-data column(s)\n")
+    console.print(table)

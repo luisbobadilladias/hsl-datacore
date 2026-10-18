@@ -27,6 +27,7 @@ cd packages/core && pytest tests/test_generators_dbt.py::test_name -v   # single
 # CLI
 hsl-datacore generate packages/core/examples/contracts/ --output ./generated_project [--dry-run] [--full-project] [-v]
 hsl-datacore generate <file-or-dir> --validate-only   # ODCS v3.1.0 JSON Schema check; exit 1 if any contract is invalid
+hsl-datacore docs <file-or-dir> --output ./generated_docs   # data_dictionary.md + pii_inventory.csv (docs.py)
 
 # API
 uvicorn hsl_api.main:app --reload --app-dir packages/api/src   # or after pip install -e; Swagger at /docs

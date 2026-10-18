@@ -82,6 +82,9 @@ hsl-datacore generate examples/contracts/ --target dbt
 
 # Validate contracts against ODCS v3.1.0 (exit code 1 if any is invalid)
 hsl-datacore generate examples/contracts/ --validate-only
+
+# Data dictionary (Markdown) + personal-data inventory (CSV) across all contracts
+hsl-datacore docs examples/contracts/ --output ./generated_docs
 ```
 
 ### Option C — API standalone
