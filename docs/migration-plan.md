@@ -90,9 +90,15 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 - [x] Composite primary keys (ODCS `primaryKeyPosition`; drafts set it): tested as a whole with a portable `hsl_unique_combination` test instead of `unique` per column (a v1 bug, found by the end-to-end run)
 - [x] CI `dbt-postgres` builds the package on a seeded ERP and checks the serving numbers
 
-### 8. Runtime `[ ]`
-- [ ] `hsl run`: ingest → `dbt build` → contract tests → alerts
-- [ ] Run-log table; email notifier
+### 8. Runtime `[x]`
+- [x] `hsl-datacore run <client>`: validate → ingest each source → regenerate the dbt project (`.hsl/project`) → `dbt build` (models + contract tests) → run log → notifications; exit 1 if any step failed. A failed source doesn't stop dbt (it builds on the last good load); invalid config skips everything. One run per client at a time (lock)
+- [x] dbt run via subprocess; results from `run_results.json` (counts + failing models/tests by name); full log in `.hsl/logs/`
+- [x] Run log `hsl_meta.run_log` in the warehouse (dlt; warehouse-agnostic)
+- [x] Notifier plugins (`hsl_datacore.notifiers`) and `email` over SMTP (`smtp://` STARTTLS, `smtps://`, `smtp+insecure://` for local relays); URL in a secret; `when: failure | always`; plain-text report in the client's timezone
+- [x] `dbt` extra (dbt-core + dbt-postgres); new client repos pin `hsl-datacore[ingest,dbt]`
+- [x] `client.yml` rejects duplicate keys (a mis-indented edit used to silently override a source's `type`)
+- [x] CI `dbt-postgres` now drives everything through `hsl-datacore run` (twice, then a failing run) with a Mailpit SMTP server and checks the e-mails
+- [ ] Metric alerts (`serving.alerts` rules, e.g. sales drop vs 7-day average) — with dashboards in step 9
 
 ### 9. Small profile `[ ]`
 - [ ] Docker Compose bundle: Postgres, Metabase (Postgres app DB), runner with supercronic

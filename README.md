@@ -95,6 +95,25 @@ hsl-datacore ingest ../acme-data                    # load sources into raw_<sou
 hsl-datacore generate ../acme-data --full-project   # client defaults fill dbtSchema/schedule
 ```
 
+### Running a client
+
+```bash
+hsl-datacore run ../acme-data        # validate → ingest → dbt build (models + tests) → run log → notify
+hsl-datacore run ../acme-data --skip-ingest --no-notify
+```
+
+`run` is what cron (or any orchestrator) calls. It exits 1 if any step failed, logs every step to `hsl_meta.run_log` in the warehouse, and reports to the client's `notifications`:
+
+```yaml
+notifications:
+  - type: email
+    secret: smtp_url          # smtp://user:password@smtp.example.com:587 (smtps:// for 465)
+    to: [operaciones@cliente.com.py]
+    when: failure             # failure (default) | always
+```
+
+Needs the `dbt` extra (`pip install 'hsl-datacore[ingest,dbt]'`). Working files go to `<client>/.hsl/` (gitignored).
+
 ### Model packages
 
 Ready-made analytics a client enables in `client.yml`, mapping each input to one of its raw tables. `hsl-datacore package generic_erp_sales` shows the inputs and their columns.

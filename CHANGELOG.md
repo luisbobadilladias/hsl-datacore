@@ -5,6 +5,9 @@ All notable changes to hsl-datacore. Versions follow [semver](https://semver.org
 ## Unreleased
 
 ### Added
+- `run` command: validate → ingest → generate → `dbt build` → run log (`hsl_meta.run_log`) → notifications; exit 1 on any failed step; one run per client at a time.
+- Notifier plugins (`hsl_datacore.notifiers`) and `email` over SMTP; `client.yml` `notifications:` with `when: failure | always`.
+- `dbt` extra; new client repos pin `hsl-datacore[ingest,dbt]` and ignore `.hsl/`.
 - Model packages (`hsl_datacore.model_packages` plugins) and the first one, `generic_erp_sales`: daily/monthly sales, average ticket, month-over-month growth, sales by customer and product, as `serving.*` views.
 - `client.yml` `packages:` with per-input column mappings; `package` command; `validate` and `docs` cover packages.
 - Composite primary keys (`primaryKeyPosition`) tested with a portable `hsl_unique_combination` test.
@@ -21,6 +24,8 @@ All notable changes to hsl-datacore. Versions follow [semver](https://semver.org
 - CI: end-to-end `dbt build` against Postgres.
 
 ### Fixed
+- Duplicate keys in `client.yml` are rejected instead of silently overriding earlier values.
+- Ingestion errors show the connector's message instead of dlt's wrapper.
 - Each column of a composite primary key got a `unique` test, which fails on valid data.
 - dbt column descriptions containing quotes broke `schema.yml`.
 - Models landed in `<schema>_<schema>` (e.g. `analytics_staging_analytics_staging`) because of dbt's default schema naming.

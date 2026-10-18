@@ -138,7 +138,7 @@ def test_scaffold_is_valid_and_pinned(monkeypatch):
     files = {str(a.path): a.content for a in build_client_scaffold("acme", "ACME", platform_version="9.9.9")}
     assert parse_client_config(yaml.safe_load(files["client.yml"])).id == "acme"
     assert files["requirements.txt"].strip().endswith(
-        "hsl-datacore[ingest] @ git+ssh://git@example.com/fork/hsl-datacore.git@v9.9.9#subdirectory=packages/core"
+        "hsl-datacore[ingest,dbt] @ git+ssh://git@example.com/fork/hsl-datacore.git@v9.9.9#subdirectory=packages/core"
     )
     assert "generated_project/" in files[".gitignore"]
 

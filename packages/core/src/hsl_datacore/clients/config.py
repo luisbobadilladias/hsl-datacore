@@ -94,6 +94,29 @@ class SourceConfig(BaseModel):
         return _name(value)
 
 
+class NotificationConfig(BaseModel):
+    """
+    Where `hsl-datacore run` reports. Channel-specific keys are extras validated by the
+    notifier plugin (notifiers/):
+
+        notifications:
+          - type: email
+            secret: smtp_url          # smtp://user:password@smtp.example.com:587
+            to: [operaciones@cliente.com.py]
+            when: failure             # failure (default) | always
+    """
+    model_config = ConfigDict(extra="allow")
+
+    type: str
+    secret: str | None = None
+    when: Literal["failure", "always"] = "failure"  # not `on`: YAML reads it as true
+
+    @field_validator("secret")
+    @classmethod
+    def _valid_secret(cls, value: str | None) -> str | None:
+        return _name(value)
+
+
 class PackageInput(_ConfigModel):
     """
     Where a model package input comes from: a raw source table, plus how its columns map
@@ -148,6 +171,7 @@ class ClientConfig(_ConfigModel):
     defaults: ClientDefaults = Field(default_factory=ClientDefaults)
     sources: list[SourceConfig] = []
     packages: list[PackageConfig] = []
+    notifications: list[NotificationConfig] = []
 
     @field_validator("id")
     @classmethod
@@ -171,6 +195,7 @@ class ClientConfig(_ConfigModel):
     def secret_names(self) -> list[str]:
         """Every secret this config references, in order, without duplicates."""
         names = [self.warehouse.secret] + [s.secret for s in self.sources if s.secret]
+        names += [n.secret for n in self.notifications if n.secret]
         return list(dict.fromkeys(names))
 
 
@@ -193,11 +218,33 @@ def parse_client_config(data: Any, source: str = CLIENT_FILE) -> ClientConfig:
         raise ClientConfigError(source, errors) from None
 
 
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that rejects duplicate keys instead of silently keeping the last one."""
+
+
+def _unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode, deep: bool = False) -> dict:
+    keys = [loader.construct_object(k, deep=deep) for k, _ in node.value]
+    for key, (key_node, _) in zip(keys, node.value, strict=True):
+        if keys.count(key) > 1:
+            raise yaml.constructor.ConstructorError(
+                None, None, f"duplicate key '{key}'", key_node.start_mark
+            )
+    return loader.construct_mapping(node, deep=deep)
+
+
+_UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping)
+
+
+def load_client_yaml(text: str) -> Any:
+    """client.yml text → data; a key given twice is a YAML error (usually a mis-indented edit)."""
+    return yaml.load(text, Loader=_UniqueKeyLoader)  # a SafeLoader subclass: no arbitrary objects
+
+
 def load_client_config(client_dir: str | Path) -> ClientConfig:
     """Load `client.yml` from a client directory. Raises ClientConfigError if invalid."""
     path = Path(client_dir) / CLIENT_FILE
     try:
-        data = yaml.safe_load(path.read_text())
+        data = load_client_yaml(path.read_text())
     except yaml.YAMLError as e:
         raise ClientConfigError(path.name, [f"invalid YAML: {e}"]) from None
     return parse_client_config(data, source=path.name)

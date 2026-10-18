@@ -57,16 +57,20 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U hsl" --health-interval 5s --health-timeout 5s --health-retries 10
+      mailpit:  # SMTP test server; its API shows the messages it received
+        image: axllent/mailpit:v1.27
+        ports: ["1025:1025", "8025:8025"]
     env:
       WAREHOUSE_DSN: postgresql://hsl:ci-only-password@localhost:5432/acme
       ERP_DSN: postgresql://hsl:ci-only-password@localhost:5432/erp
+      SMTP_URL: smtp+insecure://localhost:1025
       PGPASSWORD: ci-only-password
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.11"
-      - run: uv venv && uv pip install -e 'packages/core[ingest]' dbt-core dbt-postgres
+      - run: uv venv && uv pip install -e 'packages/core[ingest,dbt]'
       - name: Seed the source ERP database
         run: |
           psql -h localhost -U hsl -d acme -c "create database erp"
@@ -80,26 +84,29 @@ jobs:
           .venv/bin/hsl-datacore add-source "$acme" postgres --name erp -o 'incremental={Ventas: updated_at}'
           .venv/bin/hsl-datacore add-source "$acme" files --name planillas -o 'files={precios: data/precios.csv}'
           cat .github/scripts/erp_packages.yml >> "$acme/client.yml"
+          sed -i 's/^notifications: \[\]$/notifications: [{type: email, secret: smtp_url, to: [ops@example.com], when: always}]/' "$acme/client.yml"
           .venv/bin/hsl-datacore validate "$acme" --check-secrets
-      - name: Ingest
+      - name: hsl-datacore run (twice — replace / merge, no duplicates)
         run: |
-          .venv/bin/hsl-datacore ingest "$RUNNER_TEMP/acme"
-          .venv/bin/hsl-datacore ingest "$RUNNER_TEMP/acme"   # replace / merge: no duplicates
-          test "$(psql -h localhost -U hsl -d acme -tAc 'select count(*) from raw_erp.ventas')" = 2
-          test "$(psql -h localhost -U hsl -d acme -tAc 'select sum(precio) from raw_planillas.precios')" = 1237.5
-      - name: Generate
+          .venv/bin/hsl-datacore run "$RUNNER_TEMP/acme"
+          .venv/bin/hsl-datacore run "$RUNNER_TEMP/acme"
+      - name: Check data, run log, notifications
         run: |
-          .venv/bin/hsl-datacore generate "$RUNNER_TEMP/acme" --output "$RUNNER_TEMP/out" --full-project --target dbt
-          .venv/bin/python .github/scripts/connection_env.py "$RUNNER_TEMP/acme" >> "$GITHUB_ENV"
-          if grep -r ci-only-password "$RUNNER_TEMP/out" "$RUNNER_TEMP/acme"; then exit 1; fi
-      - name: dbt build
-        working-directory: ${{ runner.temp }}/out/dbt
-        run: |
-          "$GITHUB_WORKSPACE/.venv/bin/dbt" build --profiles-dir ..
-          test "$(psql -h localhost -U hsl -d acme -tAc 'select count(*) from analytics.stg_erp__ventas')" = 2
-          test "$(psql -h localhost -U hsl -d acme -tAc 'select codigo_cliente from analytics.stg_erp__ventas where id_venta = 1')" = C1
-          # generic_erp_sales: cancelled invoice excluded, growth vs previous month
           q() { psql -h localhost -U hsl -d acme -tAc "$1"; }
+          test "$(q 'select count(*) from raw_erp.ventas')" = 2
+          test "$(q 'select sum(precio) from raw_planillas.precios')" = 1237.5
+          test "$(q 'select count(*) from analytics.stg_erp__ventas')" = 2
+          test "$(q 'select codigo_cliente from analytics.stg_erp__ventas where id_venta = 1')" = C1
+          # generic_erp_sales: cancelled invoice excluded, growth vs previous month
           test "$(q "select revenue::int from serving.sales_monthly where order_month = '2026-10-01'")" = 195000
           test "$(q "select round(revenue_growth_mom, 4) from serving.sales_monthly where order_month = '2026-10-01'")" = 0.0263
           test "$(q "select count(*) from serving.sales_by_customer where customer_name = 'Juan Pérez'")" = 1
+          test "$(q "select count(*) from hsl_meta.run_log where step = 'run' and status = 'success'")" = 2
+          curl -s localhost:8025/api/v1/messages | jq -e '.total == 2 and all(.messages[]; .Subject | endswith("run succeeded"))'
+          if grep -r ci-only-password "$RUNNER_TEMP/acme"; then exit 1; fi   # incl. the generated project in .hsl/
+      - name: A failing run is reported
+        run: |
+          rm "$RUNNER_TEMP/acme/data/precios.csv"
+          if .venv/bin/hsl-datacore run "$RUNNER_TEMP/acme"; then exit 1; fi
+          test "$(psql -h localhost -U hsl -d acme -tAc "select count(*) from hsl_meta.run_log where step = 'ingest planillas' and status = 'failed'")" = 1
+          curl -s localhost:8025/api/v1/messages | jq -e '.total == 3 and (.messages[0].Subject | contains("FAILED"))'

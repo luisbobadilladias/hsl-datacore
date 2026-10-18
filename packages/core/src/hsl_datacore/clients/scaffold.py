@@ -58,14 +58,20 @@ sources: []
 #    type: postgres               # postgres | mysql | mssql | sqlite | files | google_sheets
 #    secret: erp_dsn              # postgresql://readonly:password@host:5432/erp
 #    tables: [ventas, clientes]   # optional; every table otherwise
+
+# Where `hsl-datacore run` reports (failures by default; when: always for every run)
+notifications: []
+#  - type: email
+#    secret: smtp_url             # smtp://user:password@smtp.example.com:587 (smtps:// for port 465)
+#    to: [operaciones@example.com]
 """
 
 
 def _requirements(source: str, platform_version: str) -> str:
     return f"""\
 # Pinned hsl-datacore platform version for this client. Upgrade deliberately.
-# SQL Server sources: use hsl-datacore[ingest,mssql].
-hsl-datacore[ingest] @ {source}@v{platform_version}#subdirectory=packages/core
+# SQL Server sources: add the mssql extra (hsl-datacore[ingest,dbt,mssql]).
+hsl-datacore[ingest,dbt] @ {source}@v{platform_version}#subdirectory=packages/core
 """
 
 
@@ -83,6 +89,7 @@ pip install -r requirements.txt
 hsl-datacore add-source . postgres --name erp   # add a source + draft a contract per table
 hsl-datacore validate .                 # client.yml + every contract
 hsl-datacore ingest .                   # load every source into the warehouse (raw_<source>)
+hsl-datacore run .                      # ingest → dbt build → run log → notifications (what cron runs)
 hsl-datacore generate . --dry-run       # what would be generated
 hsl-datacore generate . --full-project  # dbt + Airflow files → ./generated_project
 hsl-datacore docs .                     # data dictionary + personal-data inventory → ./generated_docs
@@ -95,6 +102,7 @@ GITIGNORE = """\
 .env
 generated_project/
 generated_docs/
+.hsl/
 __pycache__/
 """
 

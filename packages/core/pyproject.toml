@@ -31,6 +31,8 @@ ingest = [
   "google-auth>=2.20",
 ]
 mssql = ["pymssql>=2.3"]
+# `hsl-datacore run` builds the generated project with dbt (Postgres warehouse)
+dbt = ["dbt-core>=1.8", "dbt-postgres>=1.8"]
 dev = ["pytest>=7.0", "dlt[duckdb]>=1.5"]
 
 [project.scripts]
@@ -55,6 +57,9 @@ mssql = "hsl_datacore.sources.sql:MSSQLSource"
 sqlite = "hsl_datacore.sources.sql:SQLiteSource"
 files = "hsl_datacore.sources.files:FilesSource"
 google_sheets = "hsl_datacore.sources.google_sheets:GoogleSheetsSource"
+
+[project.entry-points."hsl_datacore.notifiers"]
+email = "hsl_datacore.notifiers.smtp:EmailNotifier"
 
 # model packages are modules whose directory holds package.yml, inputs/, models/, outputs/
 [project.entry-points."hsl_datacore.model_packages"]

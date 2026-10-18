@@ -13,6 +13,7 @@ from hsl_datacore.clients.config import ClientConfig, ClientConfigError, is_clie
 from hsl_datacore.contracts.loader import ContractError, load_contract
 from hsl_datacore.contracts.models import Contract
 from hsl_datacore.model_packages import package_errors
+from hsl_datacore.notifiers import notification_config_errors
 from hsl_datacore.registry import SECRETS_GROUP, WAREHOUSES_GROUP, discover_plugins
 from hsl_datacore.sources import source_config_errors
 
@@ -134,6 +135,11 @@ def check_workspace(path: str | Path) -> CheckResult:
             )
         for source in ws.client.sources:
             result.errors.extend(f"client.yml: source '{source.name}': {err}" for err in source_config_errors(source))
+        for i, notification in enumerate(ws.client.notifications):
+            result.errors.extend(
+                f"client.yml: notifications[{i}] ({notification.type}): {err}"
+                for err in notification_config_errors(notification)
+            )
         source_names = {s.name for s in ws.client.sources}
         for contract in result.contracts:
             ref = contract.settings.source

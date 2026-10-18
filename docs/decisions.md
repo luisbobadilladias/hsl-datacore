@@ -26,6 +26,9 @@
 | 2026-10-18 | Model packages ship inside the platform (entry-point plugins), versioned with it; no per-package version pin in `client.yml` | One version to reason about; other distributions can still register packages |
 | 2026-10-18 | Package inputs are mapped per column in `client.yml` (rename, SQL expression, or null) into generated typed input models | ERP schemas never match; analysts adapt a client in config, package SQL stays identical for every client |
 | 2026-10-18 | Package BI views live in a fixed `serving` schema | Isolation is per client database; dashboards target the same names for every client |
+| 2026-10-18 | Notifications by e-mail over plain SMTP (URL in a secret) | Works with any provider (Workspace, 365, relays, the hosting provider), no extra dependency or vendor account |
+| 2026-10-18 | `run` regenerates the dbt project from config on every run and calls dbt as a subprocess | The project can never drift from `client.yml`/contracts; dbt's own CLI and logs stay usable for debugging |
+| 2026-10-18 | A failing source doesn't stop the run; dbt builds on the last good load and the run is reported failed | Dashboards stay as fresh as possible; the failure is still visible and alerted |
 | 2026-10-18 | Personal data is never auto-classified: drafts only add review hints | A false "not personal" is worse than none; the Ley 7593 inventory must reflect a human decision |
 
 ## Open

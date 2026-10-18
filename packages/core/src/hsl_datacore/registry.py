@@ -10,6 +10,7 @@ pyproject.toml — the CLI and API never import plugins directly:
     dbt = "hsl_datacore.generators.dbt:DbtGenerator"
 
 Groups: hsl_datacore.generators, hsl_datacore.warehouses, hsl_datacore.secrets, hsl_datacore.sources,
+hsl_datacore.notifiers,
 hsl_datacore.model_packages (modules: data directories, not classes)
 """
 from dataclasses import dataclass
@@ -25,6 +26,7 @@ WAREHOUSES_GROUP = "hsl_datacore.warehouses"
 SECRETS_GROUP = "hsl_datacore.secrets"
 SOURCES_GROUP = "hsl_datacore.sources"
 MODEL_PACKAGES_GROUP = "hsl_datacore.model_packages"
+NOTIFIERS_GROUP = "hsl_datacore.notifiers"
 
 
 def discover_plugins(group: str) -> dict[str, type]:

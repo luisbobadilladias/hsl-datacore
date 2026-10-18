@@ -98,8 +98,10 @@ class Orchestrator(Protocol):
 class Serving(Protocol):
     def provision(self, client: ClientConfig, packages: list[ModelPackage]) -> None: ...
 
-class Notifier(Protocol):
-    def send(self, channel: str, message: str) -> None: ...
+class Notifier(Protocol):         # one per client.yml `notifications` entry; options validated by Config
+    name: str
+    Config: type[BaseModel]
+    def send(self, subject: str, body: str) -> None: ...
 
 class SecretsProvider(Protocol):   # constructed per client from client.yml `secrets`
     name: str
@@ -198,7 +200,7 @@ Metabase needs ~1.5 GB RAM, so `small` assumes a 4 GB VM.
 
 ## Observability
 
-Every `hsl run` writes a row to a run-log table in the client warehouse (start, end, step, status, row counts). Failures go through the client's notifier.
+Every `hsl-datacore run` appends one row per step, plus one for the whole run, to `hsl_meta.run_log` in the client warehouse (run id, step, status, start, end, rows, detail), loaded with dlt like any source, so BI can show it. Failures (or every run, with `when: always`) go to the client's `notifications`. The generated project, dbt logs and a run lock live in `<client>/.hsl/`.
 
 ## CLI
 
@@ -208,5 +210,5 @@ Every `hsl run` writes a row to a run-log table in the client warehouse (start, 
 | `hsl-datacore add-source <client> <type> --name …` | Adds a source to `client.yml` and drafts a contract per table *(done)*; `discover <client> <source>` re-drafts new tables |
 | `hsl-datacore ingest <client>` | Loads sources into `raw_<source>` with dlt *(done)*; becomes the first step of `run` |
 | `hsl-datacore validate <client>` | Config, contracts, cross-contract checks *(done)*; package input mappings, secret references later |
-| `hsl-datacore run <client>` | Ingest → dbt build → tests → alerts |
+| `hsl-datacore run <client>` | Validate → ingest → generate → `dbt build` (models + tests) → run log → notifications *(done)*; metric alerts later |
 | `hsl-datacore docs <client>` | Data dictionary, PII inventory *(done)*; lineage later |

@@ -18,7 +18,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for commit mess
 
 ```bash
 # Setup (from repo root; api needs core installed first)
-pip install -e 'packages/core[dev,ingest]' -e 'packages/api[dev]'
+pip install -e 'packages/core[dev,ingest]' -e 'packages/api[dev]'   # + [dbt] to use `run` for real
 
 # Tests
 pytest packages/core/tests/ packages/api/tests/ -v
@@ -33,6 +33,7 @@ hsl-datacore validate <client-dir-or-contracts>            # client.yml + contra
 hsl-datacore add-source <client> postgres --name erp       # client.yml entry + draft contracts (needs [ingest])
 hsl-datacore ingest <client>                               # dlt load into raw_<source>
 hsl-datacore package [name]                                # list model packages / show inputs to map
+hsl-datacore run <client>                                  # validate → ingest → generate → dbt build → run log → notify (needs [ingest,dbt])
 
 # API
 uvicorn hsl_api.main:app --reload --app-dir packages/api/src   # or after pip install -e; Swagger at /docs
@@ -43,7 +44,7 @@ docker compose up
 
 Releases: bump `version` in both `pyproject.toml` files (+ the API's `hsl-datacore>=` floor), add a `CHANGELOG.md` entry, tag `vX.Y.Z` — client repos pin these tags.
 
-Lint with `uvx ruff check packages` (config in `ruff.toml`; `ruff format` is not enforced). CI (`.github/workflows/ci.yml`) runs lint, pytest on Python 3.10 and 3.13, a `dbt compile` (dbt-duckdb) of the project generated from the example contracts, and `dbt-postgres`: the full add-source → ingest → generate → `dbt build` flow on a real Postgres. Requires Python ≥ 3.10.
+Lint with `uvx ruff check packages` (config in `ruff.toml`; `ruff format` is not enforced). CI (`.github/workflows/ci.yml`) runs lint, pytest on Python 3.10 and 3.13, a `dbt compile` (dbt-duckdb) of the project generated from the example contracts, and `dbt-postgres`: add-source → `hsl-datacore run` (ingest, dbt build, run log, e-mail to a Mailpit service) on a real Postgres, including a failing run. Requires Python ≥ 3.10.
 
 ## Architecture
 
@@ -59,6 +60,7 @@ Lint with `uvx ruff check packages` (config in `ruff.toml`; `ruff format` is not
 - **Secrets and warehouses** are plugins too (`hsl_datacore.secrets`: `env`, `doppler`; `hsl_datacore.warehouses`: `postgres`), looked up with `registry.plugin_class()`. Secret *names* live in `client.yml` (lowercase; `erp_dsn` ↔ `ERP_DSN` in env/Doppler); values only exist in memory. Generated files must never contain credentials — `profiles.yml` uses `env_var('HSL_PG_*')`, filled by `Warehouse.connection_env()`. Error messages must not echo secret values or DSNs.
 - **Sources** (`sources/`, entry-point group `hsl_datacore.sources`, keyed by the source `type` in client.yml): a connector validates its options (extra keys of the source entry) with its `Config` model, `discover()`s tables for draft contracts (`sources/drafts.py`), and returns a `dlt_source()`; `ingest.py` owns the dlt pipeline and destination (`Warehouse.dlt_destination()`). dlt, drivers and pandas are the optional `ingest` extra — import them inside methods, never at module level, so `validate` works without them. Raw tables land in `raw_<source>`; contracts reference them with the `source` setting. Names go through `sources.normalize_name()` / `sources/naming.py` (dlt snake_case minus accents) so drafts match loaded tables. dlt's `sql_database` appends by default — the SQL connector sets `replace` unless a table is incremental.
 - **Model packages** (`model_packages/`, group `hsl_datacore.model_packages`; the entry point is a *module* whose directory holds `package.yml`, `inputs/*.yml`, `models/*.sql`, `outputs/*.yml`). Package SQL refs inputs as `ref('<package>__<input>')` and may only use dbt cross-db macros; every model needs an output contract (a test checks this). Client-level generation goes through `registry.build_client_artifacts()` → generators' optional `generate_client(client, contracts, ctx)`; `DbtGenerator.generate_client` writes typed input models from the `client.yml` column mapping (`model_packages.resolve_columns`, shared with `validate`). Two `sources.yml` files must never declare the same table — package sources skip tables a client contract already declares.
+- **Runtime** (`runtime.py`): `run_client()` never raises for a failing step — each step is wrapped by `_step()` and recorded (`RunResult.steps`); only "can't start" raises `RunError`. It regenerates the project into `<client>/.hsl/project` (paths must be absolute: dbt runs with cwd in the project), runs dbt as a subprocess (`dbt_command()`: same venv, else PATH), parses `target/run_results.json`, appends to `hsl_meta.run_log` via dlt, then notifies. Tests inject `dbt=[python, fake_dbt.py]` and a duckdb `destination`. Notifiers (`notifiers/`, group `hsl_datacore.notifiers`) mirror source connectors: options = extra keys validated by `Config`, credentials from `secret`. The SMTP module is `notifiers/smtp.py` — never name a module `email.py` (shadows the stdlib). In YAML never use `on` as a key (YAML 1.1 reads it as `true`).
 - Generated model SQL casts columns via dbt cross-db macros (`CAST_TYPES` in `generators/dbt.py`); keep model SQL warehouse-agnostic. CI's `dbt-postgres` job runs a real `dbt build`.
 - CLI output goes through Rich: escape any user/contract-provided text with `rich.markup.escape`, or `[...]` in messages is eaten as markup.
 

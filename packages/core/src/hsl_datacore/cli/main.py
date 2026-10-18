@@ -17,6 +17,7 @@ from hsl_datacore.clients.config import (
     add_source_entry,
     is_client_dir,
     load_client_config,
+    load_client_yaml,
     parse_client_config,
 )
 from hsl_datacore.clients.scaffold import build_client_scaffold, is_empty_dir, platform_source
@@ -400,7 +401,7 @@ def add_source(
     client_file = client_dir / CLIENT_FILE
     new_text = add_source_entry(client_file.read_text(), entry)
     try:
-        updated = parse_client_config(yaml.safe_load(new_text))
+        updated = parse_client_config(load_client_yaml(new_text))
     except (ClientConfigError, yaml.YAMLError) as e:
         err_console.print("[bold red]Invalid source:[/]")
         _print_errors(getattr(e, "errors", [str(e)]))
@@ -505,3 +506,52 @@ def package(name: str | None = typer.Argument(None, help="Package name; omit to 
         + "".join(f"      {i}: {{from: <source>.<table>, columns: {{}}}}\n" for i in pkg.inputs)
         + "[/]"
     )
+
+
+# ── runtime ──────────────────────────────────────────────────────────────────
+
+@app.command("run")
+def run(
+    client_path: str = typer.Argument(".", help="Client directory"),
+    source_name: list[str] | None = typer.Option(None, "--source", "-s", help="Only ingest this source (repeatable)"),
+    skip_ingest: bool = typer.Option(False, "--skip-ingest", help="Rebuild dbt on the data already loaded"),
+    no_notify: bool = typer.Option(False, "--no-notify", help="Don't send notifications"),
+):
+    """
+    Validate, ingest every source, build dbt (models + tests), log the run and notify.
+    Exits 1 if any step failed — schedule this with cron or any orchestrator.
+    """
+    from hsl_datacore.runtime import RunError, run_client
+
+    client_dir, client = _client_dir(client_path)
+    if source_name:
+        for name in source_name:
+            _find_source(client, name)
+    console.print(f"[dim]Client[/] [bold]{client.id}[/] [dim]({client.profile}, {client.warehouse_type})[/]")
+    try:
+        result = run_client(
+            client_dir, sources=source_name, skip_ingest=skip_ingest, send_notifications=not no_notify
+        )
+    except (RunError, SecretError, ValueError) as e:
+        err_console.print(f"[bold red]Error:[/] {escape(str(e))}")
+        raise typer.Exit(code=1) from None
+
+    style = {"success": "green", "failed": "red", "skipped": "dim"}
+    table = Table("Step", "Status", "Rows", "Time", box=box.ROUNDED, show_lines=False)
+    for step in result.steps:
+        table.add_row(
+            escape(step.step),
+            f"[{style[step.status]}]{step.status}[/]",
+            f"{step.rows:,}" if step.rows is not None else "",
+            f"{step.seconds:.1f}s" if step.seconds is not None else "",
+        )
+    console.print(table)
+    for step in result.failures:
+        err_console.print(f"[bold red]✗[/] {escape(step.step)}:")
+        _print_errors(step.detail.splitlines())
+    for problem in result.notify_errors:
+        err_console.print(f"[bold yellow]![/] notification not sent — {escape(problem)}")
+    if not result.ok:
+        console.print(f"[bold red]✗[/] Run {result.run_id} failed")
+        raise typer.Exit(code=1)
+    console.print(f"[bold green]✓[/] Run {result.run_id} succeeded")

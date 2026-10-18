@@ -63,8 +63,13 @@ def ingest_source(
         info = pipeline.run(connector.dlt_source())
         info.raise_on_failed_jobs()
     except PipelineStepFailed as e:
+        # a connector's own SourceError, however deep dlt wrapped it, is the clearest message
         cause = e.__cause__ or e.exception
-        raise SourceError(f"source '{source.name}': {e.step} failed — {cause}") from None
+        while cause is not None and not isinstance(cause, SourceError):
+            cause = cause.__cause__ or cause.__context__
+        if cause is not None:
+            raise SourceError(str(cause)) from None
+        raise SourceError(f"source '{source.name}': {e.step} failed — {e.__cause__ or e.exception}") from None
 
     counts = pipeline.last_trace.last_normalize_info.row_counts if pipeline.last_trace else {}
     rows = {table: n for table, n in counts.items() if not table.startswith("_dlt")}
