@@ -4,8 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from hsl_datacore.contracts.loader import load_contract
-from hsl_datacore.contracts.models import Contract, HSLExtensions, ODCSObject, ODCSServer
-
+from hsl_datacore.contracts.models import Contract, HSLExtensions
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 

@@ -4,10 +4,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
-from sqlmodel import SQLModel, create_engine, Session
+from sqlmodel import Session, SQLModel, create_engine
 
-from hsl_api.main import app
 from hsl_api.database import get_session
+from hsl_api.main import app
 
 # ── test fixtures ───────────────────────────────────────────────────────────
 

@@ -3,11 +3,12 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from sqlmodel import Session, select
 
+from hsl_api.database import get_session
+from hsl_api.models import ContractRecord, ContractSummary, GeneratedArtifacts, PRRequest, PRResponse
 from hsl_datacore.contracts.loader import load_contract, validate_contract
 from hsl_datacore.generators.airflow import generate_airflow_dag
 from hsl_datacore.generators.dbt import (
@@ -15,8 +16,6 @@ from hsl_datacore.generators.dbt import (
     generate_dbt_schema_yaml,
     generate_dbt_sources_yaml,
 )
-from hsl_api.database import get_session
-from hsl_api.models import ContractRecord, ContractSummary, GeneratedArtifacts, PRRequest, PRResponse
 
 router = APIRouter()
 
@@ -32,7 +31,7 @@ def _parse_yaml_to_contract(yaml_bytes: bytes):
         return load_contract(tmp_path), tmp_path
     except Exception as e:
         tmp_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=422, detail=f"Invalid contract YAML: {e}")
+        raise HTTPException(status_code=422, detail=f"Invalid contract YAML: {e}") from e
 
 
 # ── validate (stateless) ───────────────────────────────────────────────────
@@ -52,7 +51,7 @@ async def validate(file: UploadFile):
         passed, errors = validate_contract(tmp_path)
         return {"valid": passed, "errors": errors}
     except RuntimeError as e:
-        raise HTTPException(status_code=501, detail=str(e))
+        raise HTTPException(status_code=501, detail=str(e)) from e
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -92,7 +91,7 @@ async def create_contract(file: UploadFile, session: Session = Depends(get_sessi
     return record
 
 
-@router.get("", response_model=List[ContractSummary])
+@router.get("", response_model=list[ContractSummary])
 def list_contracts(session: Session = Depends(get_session)):
     """List all saved contracts."""
     return session.exec(select(ContractRecord)).all()
@@ -163,7 +162,7 @@ def open_pull_request(
         raise HTTPException(
             status_code=501,
             detail="PyGitHub is not installed. Run: pip install PyGithub",
-        )
+        ) from None
 
     # ── load contract + generate artifacts ───────────────────────────────────
     record = session.get(ContractRecord, contract_id)
@@ -207,7 +206,7 @@ def open_pull_request(
                 branch_name = f"data-contract/{name}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
                 repo.create_git_ref(f"refs/heads/{branch_name}", base_sha)
             else:
-                raise HTTPException(status_code=502, detail=f"GitHub error: {e.data}")
+                raise HTTPException(status_code=502, detail=f"GitHub error: {e.data}") from e
 
         # commit each file
         for file_path, content in files.items():
@@ -229,7 +228,7 @@ def open_pull_request(
                         branch=branch_name,
                     )
                 else:
-                    raise HTTPException(status_code=502, detail=f"GitHub error: {e.data}")
+                    raise HTTPException(status_code=502, detail=f"GitHub error: {e.data}") from e
 
         # open PR
         pr_title = body.pr_title or f"feat(data-contract): add {name} dbt + Airflow artifacts"
@@ -250,7 +249,7 @@ def open_pull_request(
     except HTTPException:
         raise
     except GithubException as e:
-        raise HTTPException(status_code=502, detail=f"GitHub error: {e.data}")
+        raise HTTPException(status_code=502, detail=f"GitHub error: {e.data}") from e
 
     return PRResponse(
         pr_url=pr.html_url,

@@ -7,7 +7,7 @@ name = "hsl-datacore"
 version = "1.0.0"
 description = "hsl-datacore core engine: ODCS contracts → dbt + Airflow."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [
   { name = "Luis Bobadilla Dias" }
 ]

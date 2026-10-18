@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "hsl-datacore-api"
 version = "1.0.0"
 description = "FastAPI service wrapping hsl-datacore — contract validation and code generation."
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [
   { name = "Luis Bobadilla Dias" }
 ]

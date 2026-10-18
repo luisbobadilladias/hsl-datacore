@@ -1,6 +1,5 @@
 # packages/api/src/hsl_api/models.py
 from datetime import datetime, timezone
-from typing import Optional
 
 from sqlmodel import Field, SQLModel
 
@@ -38,8 +37,8 @@ class GeneratedArtifacts(SQLModel):
 class PRRequest(SQLModel):
     repo: str                          # "owner/repo"
     base_branch: str = "main"
-    pr_title: Optional[str] = None     # auto-generated if omitted
-    pr_body: Optional[str] = None
+    pr_title: str | None = None     # auto-generated if omitted
+    pr_body: str | None = None
 
 
 class PRResponse(SQLModel):

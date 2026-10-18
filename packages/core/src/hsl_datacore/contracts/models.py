@@ -5,7 +5,7 @@ Spec: https://bitol-io.github.io/open-data-contract-standard/v3.1.0/
 """
 from __future__ import annotations
 
-from typing import Dict, List, Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class ODCSQuality(BaseModel):
     """Per-property or model-level quality check."""
     type: str           # e.g. "unique", "custom", "sql"
-    query: Optional[str] = None
+    query: str | None = None
 
 
 class ODCSProperty(BaseModel):
@@ -24,8 +24,8 @@ class ODCSProperty(BaseModel):
     type: str
     description: str = ""
     required: bool = False
-    enum: Optional[List[str]] = None        # → accepted_values dbt test
-    quality: List[ODCSQuality] = []         # e.g. [{type: unique}] → unique dbt test
+    enum: list[str] | None = None        # → accepted_values dbt test
+    quality: list[ODCSQuality] = []         # e.g. [{type: unique}] → unique dbt test
 
 
 class ODCSObject(BaseModel):
@@ -33,7 +33,7 @@ class ODCSObject(BaseModel):
     name: str
     type: str = "table"
     description: str = ""
-    properties: List[ODCSProperty] = []
+    properties: list[ODCSProperty] = []
 
 
 class ODCSServer(BaseModel):
@@ -54,9 +54,9 @@ class HSLExtensions(BaseModel):
     materialization: Literal["view", "table", "incremental"] = "view"
     schedule: str = "@daily"
     # Freshness SLA: raise alert if data is older than this many hours
-    freshness_sla_hours: Optional[int] = None
+    freshness_sla_hours: int | None = None
     # Partitioning: column name to partition dbt incremental models by
-    partition_by: Optional[str] = None
+    partition_by: str | None = None
 
 
 class Contract(BaseModel):
@@ -73,10 +73,10 @@ class Contract(BaseModel):
     name: str
     description: str = ""
     owner: str = ""
-    owners: List[str] = []   # additional owners beyond the primary owner field
-    tags: List[str] = []
-    servers: Dict[str, ODCSServer] = {}
-    schema_: List[ODCSObject] = Field(default=[], alias="schema")
+    owners: list[str] = []   # additional owners beyond the primary owner field
+    tags: list[str] = []
+    servers: dict[str, ODCSServer] = {}
+    schema_: list[ODCSObject] = Field(default=[], alias="schema")
     x_hsl: HSLExtensions = Field(default_factory=HSLExtensions)
 
     # ── convenience helpers used by generators ─────────────────────────
@@ -89,11 +89,11 @@ class Contract(BaseModel):
         return self.name
 
     @property
-    def primary_object(self) -> Optional[ODCSObject]:
+    def primary_object(self) -> ODCSObject | None:
         return self.schema_[0] if self.schema_ else None
 
     @property
-    def primary_server(self) -> Optional[ODCSServer]:
+    def primary_server(self) -> ODCSServer | None:
         if self.servers:
             return next(iter(self.servers.values()))
         return None

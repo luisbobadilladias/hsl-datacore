@@ -30,7 +30,7 @@ async def generate(file: UploadFile):
     try:
         contract = load_contract(tmp_path)
     except Exception as e:
-        raise HTTPException(status_code=422, detail=f"Invalid contract: {e}")
+        raise HTTPException(status_code=422, detail=f"Invalid contract: {e}") from e
     finally:
         tmp_path.unlink(missing_ok=True)
 

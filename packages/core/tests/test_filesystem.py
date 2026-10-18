@@ -1,11 +1,8 @@
 # tests/test_filesystem.py
 from pathlib import Path
 
-import pytest
-
 from hsl_datacore.contracts.loader import load_contract
 from hsl_datacore.io.filesystem import write_project_files
-
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 

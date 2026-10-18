@@ -1,9 +1,8 @@
 from pathlib import Path
 
 from hsl_datacore.contracts.loader import load_contract
-from hsl_datacore.contracts.models import Contract, HSLExtensions, ODCSServer, ODCSObject, ODCSProperty
+from hsl_datacore.contracts.models import Contract, HSLExtensions, ODCSObject, ODCSProperty, ODCSServer
 from hsl_datacore.generators.airflow import generate_airflow_dag
-
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 

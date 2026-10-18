@@ -1,19 +1,18 @@
 # src/hsl_datacore/io/filesystem.py
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List
 
 from hsl_datacore.contracts.models import Contract
+from hsl_datacore.generators.airflow import generate_airflow_dag
 from hsl_datacore.generators.dbt import (
     generate_dbt_model_sql,
     generate_dbt_schema_yaml,
     generate_dbt_sources_yaml,
 )
-from hsl_datacore.generators.airflow import generate_airflow_dag
 from hsl_datacore.generators.project import (
     generate_dbt_project_yml,
-    generate_profiles_yml,
     generate_gitkeep,
+    generate_profiles_yml,
 )
 
 
@@ -27,7 +26,7 @@ def write_project_files(
     contract: Contract,
     base_path: Path,
     full_project: bool = False,
-) -> List[GeneratedFile]:
+) -> list[GeneratedFile]:
     """
     Write dbt + Airflow files and return a list of what was written.
 
@@ -42,7 +41,7 @@ def write_project_files(
     dbt_models_path.mkdir(parents=True, exist_ok=True)
     airflow_dags_path.mkdir(parents=True, exist_ok=True)
 
-    written: List[GeneratedFile] = []
+    written: list[GeneratedFile] = []
 
     # ── core artifacts (always generated) ──────────────────────────────
     sql_path = dbt_models_path / f"{contract.dataset_name}.sql"

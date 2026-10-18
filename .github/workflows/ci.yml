@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx ruff check packages
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: uv venv && uv pip install -e 'packages/core[dev]' -e 'packages/api[dev]'
+      - run: .venv/bin/pytest packages/core/tests packages/api/tests -v
+
+  # Generated dbt projects must actually compile, not just contain the right strings.
+  dbt-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - run: uv venv && uv pip install -e packages/core dbt-core dbt-duckdb
+      - run: .venv/bin/hsl-datacore generate packages/core/examples/contracts --output "$RUNNER_TEMP/gen" --full-project
+      - name: dbt compile
+        working-directory: ${{ runner.temp }}/gen/dbt
+        run: |
+          profile=$(grep '^profile:' dbt_project.yml | cut -d"'" -f2)
+          printf '%s:\n  target: ci\n  outputs:\n    ci:\n      type: duckdb\n      path: ci.duckdb\n' "$profile" > profiles.yml
+          "$GITHUB_WORKSPACE/.venv/bin/dbt" compile --profiles-dir .

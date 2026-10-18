@@ -1,6 +1,5 @@
 # src/hsl_datacore/cli/main.py
 from pathlib import Path
-from typing import List
 
 import typer
 from rich import box
@@ -29,7 +28,7 @@ def _load_safe(contract_path: Path) -> Contract:
         return load_contract(contract_path)
     except Exception as e:
         err_console.print(f"[bold red]Error parsing[/] {contract_path.name}: {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
 
 def _print_verbose(contract_obj: Contract) -> None:
@@ -72,7 +71,7 @@ def generate(
 
     # ── resolve contract files ────────────────────────────────────────
     if contract_path.is_dir():
-        contract_files: List[Path] = sorted(contract_path.glob("*.yml")) + sorted(contract_path.glob("*.yaml"))
+        contract_files: list[Path] = sorted(contract_path.glob("*.yml")) + sorted(contract_path.glob("*.yaml"))
         if not contract_files:
             err_console.print(f"[bold red]Error:[/] No .yml files found in {contract_path}")
             raise typer.Exit(code=1)
@@ -96,7 +95,7 @@ def generate(
                 passed, errors = validate_contract(contract_file)
             except RuntimeError as e:
                 err_console.print(f"[bold yellow]Warning:[/] {e}")
-                raise typer.Exit(code=2)
+                raise typer.Exit(code=2) from None
 
             if passed:
                 console.print(f"[bold green]✓[/] [bold]{contract_file.name}[/] is valid")

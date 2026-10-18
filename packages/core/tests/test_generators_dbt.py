@@ -9,7 +9,6 @@ from hsl_datacore.generators.dbt import (
     generate_dbt_sources_yaml,
 )
 
-
 BASE_DIR = Path(__file__).resolve().parents[1]
 
 

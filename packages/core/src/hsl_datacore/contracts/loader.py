@@ -1,20 +1,19 @@
 # src/hsl_datacore/contracts/loader.py
 from pathlib import Path
-from typing import List, Tuple, Union
 
 import yaml
 
 from .models import Contract
 
 
-def load_contract(path: Union[str, Path]) -> Contract:
+def load_contract(path: str | Path) -> Contract:
     """Parse an ODCS v3.1.0 YAML file into a Contract model."""
     path = Path(path)
     data = yaml.safe_load(path.read_text())
     return Contract(**data)
 
 
-def validate_contract(path: Union[str, Path]) -> Tuple[bool, List[str]]:
+def validate_contract(path: str | Path) -> tuple[bool, list[str]]:
     """
     Validate an ODCS contract file using datacontract-cli.
 
@@ -31,7 +30,7 @@ def validate_contract(path: Union[str, Path]) -> Tuple[bool, List[str]]:
             "datacontract-cli is required for validation.\n"
             "Install with: pip install 'datacontract-cli[all]'\n"
             "Note: requires Python 3.10+"
-        )
+        ) from None
 
     dc = DataContract(data_contract_file=str(path))
     run = dc.lint()

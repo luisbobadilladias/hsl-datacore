@@ -1,6 +1,7 @@
 # packages/api/src/hsl_api/database.py
 import os
-from sqlmodel import SQLModel, create_engine, Session
+
+from sqlmodel import Session, SQLModel, create_engine
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./datacore.db")
 

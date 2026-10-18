@@ -1,17 +1,17 @@
 # src/hsl_datacore/generators/dbt.py
-from typing import Any, Dict, List, Union
+from typing import Any
 
 from hsl_datacore.contracts.models import Contract, ODCSProperty
 
 
-def _tests_for_property(prop: ODCSProperty) -> List[Union[str, Dict[str, Any]]]:
+def _tests_for_property(prop: ODCSProperty) -> list[str | dict[str, Any]]:
     """
     Derive dbt tests from an ODCS property's attributes:
       required: true          → not_null
       enum: [...]             → accepted_values
       quality: [{type: unique}] → unique
     """
-    tests: List[Union[str, Dict[str, Any]]] = []
+    tests: list[str | dict[str, Any]] = []
 
     if prop.required:
         tests.append("not_null")
@@ -42,7 +42,7 @@ FROM {{{{ source('{contract.x_hsl.layer}', '{contract.dataset_name}') }}}}
 
 def generate_dbt_sources_yaml(contract: Contract) -> str:
     """Generate the dbt sources.yml entry that the model's source() call resolves against."""
-    lines: List[str] = []
+    lines: list[str] = []
     lines.append("version: 2")
     lines.append("")
     lines.append("sources:")
@@ -58,7 +58,7 @@ def generate_dbt_schema_yaml(contract: Contract) -> str:
     obj = contract.primary_object
     properties = obj.properties if obj else []
 
-    lines: List[str] = []
+    lines: list[str] = []
     lines.append("version: 2")
     lines.append("")
     lines.append("models:")

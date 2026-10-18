@@ -4,7 +4,6 @@ from typer.testing import CliRunner
 
 from hsl_datacore.cli.main import app
 
-
 BASE_DIR = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = BASE_DIR / "examples" / "contracts"
 
