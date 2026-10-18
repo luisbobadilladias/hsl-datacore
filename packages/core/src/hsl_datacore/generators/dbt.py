@@ -1,7 +1,48 @@
 # src/hsl_datacore/generators/dbt.py
+from pathlib import PurePosixPath
 from typing import Any
 
+from hsl_datacore.artifacts import DBT_MODEL_SQL, DBT_SCHEMA_YAML, DBT_SOURCES_YAML, Artifact
 from hsl_datacore.contracts.models import Contract, ODCSProperty
+from hsl_datacore.generators.project import (
+    generate_dbt_project_yml,
+    generate_gitkeep,
+    generate_profiles_yml,
+)
+from hsl_datacore.registry import GenerateContext
+
+DBT_PLACEHOLDER_DIRS = ["macros", "tests", "seeds", "analyses", "snapshots"]
+
+
+class DbtGenerator:
+    """Generator plugin: dbt model, schema tests, and sources (+ project scaffold with full_project)."""
+
+    name = "dbt"
+
+    def generate(self, contract: Contract, ctx: GenerateContext) -> list[Artifact]:
+        name = contract.dataset_name
+        models = PurePosixPath("dbt", "models", contract.x_hsl.layer)
+
+        artifacts = [
+            Artifact(models / f"{name}.sql", generate_dbt_model_sql(contract), DBT_MODEL_SQL),
+            Artifact(models / f"{name}_schema.yml", generate_dbt_schema_yaml(contract), DBT_SCHEMA_YAML),
+            Artifact(models / f"{name}_sources.yml", generate_dbt_sources_yaml(contract), DBT_SOURCES_YAML),
+        ]
+
+        # ── full project scaffold (--full-project) ─────────────────────
+        if ctx.full_project:
+            artifacts.append(
+                Artifact(PurePosixPath("dbt", "dbt_project.yml"), generate_dbt_project_yml(contract), "dbt_project.yml")
+            )
+            artifacts.append(Artifact(PurePosixPath("profiles.yml"), generate_profiles_yml(contract), "profiles.yml"))
+            for placeholder_dir in DBT_PLACEHOLDER_DIRS:
+                artifacts.append(
+                    Artifact(
+                        PurePosixPath("dbt", placeholder_dir, ".gitkeep"), generate_gitkeep(), f"dbt {placeholder_dir}/"
+                    )
+                )
+
+        return artifacts
 
 
 def _tests_for_property(prop: ODCSProperty) -> list[str | dict[str, Any]]:

@@ -21,10 +21,12 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done
 - [x] Filesystem writer, CLI `--dry-run`, and both API generate endpoints + PR endpoint consume artifacts (removes the triplicated path layout)
 - [x] Output verified byte-identical to step 0 for all example contracts (with `--full-project`). `--dry-run` now also lists the scaffold `.gitkeep` files, matching what is written.
 
-### 2. Plugin registry `[ ]`
-- [ ] Entry-point based registry in core
-- [ ] dbt and Airflow generators registered as built-in plugins
-- [ ] CLI and API iterate the registry instead of importing generators
+### 2. Plugin registry `[x]`
+- [x] Entry-point based registry in core (`registry.py`, group `hsl_datacore.generators`, `Generator` protocol + `GenerateContext`)
+- [x] dbt and Airflow generators registered as built-in plugins (`DbtGenerator`, `AirflowGenerator`)
+- [x] CLI and API iterate the registry instead of importing generators
+- [x] CLI `--target/-t` selects generators (e.g. dbt only)
+- Output still byte-identical to step 0. Artifact order is now by generator name (Airflow DAG listed first).
 
 ### 3. Contract model: valid ODCS v3.1.0 `[ ]`
 

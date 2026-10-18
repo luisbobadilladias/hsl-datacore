@@ -2,8 +2,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from hsl_datacore.artifacts import Artifact, build_artifacts
+from hsl_datacore.artifacts import Artifact
 from hsl_datacore.contracts.models import Contract
+from hsl_datacore.registry import build_artifacts
 
 
 @dataclass

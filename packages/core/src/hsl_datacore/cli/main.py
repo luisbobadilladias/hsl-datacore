@@ -7,10 +7,10 @@ from rich.console import Console
 from rich.rule import Rule
 from rich.table import Table
 
-from hsl_datacore.artifacts import build_artifacts
 from hsl_datacore.contracts.loader import load_contract, validate_contract
 from hsl_datacore.contracts.models import Contract
-from hsl_datacore.io.filesystem import write_project_files
+from hsl_datacore.io.filesystem import write_artifacts
+from hsl_datacore.registry import available_generators, build_artifacts
 
 app = typer.Typer(help="hsl-datacore – ODCS contracts → dbt + Airflow", add_completion=False)
 console = Console()
@@ -60,11 +60,22 @@ def generate(
     dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be generated without writing files"),
     full_project: bool = typer.Option(False, "--full-project", help="Also generate dbt_project.yml, profiles.yml, and dbt scaffolding"),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show parsed contract details"),
+    target: list[str] | None = typer.Option(
+        None, "--target", "-t", help="Generator plugin to run (repeatable); default: all registered"
+    ),
 ):
     """
     Generate dbt + Airflow files from one ODCS contract or a directory of contracts.
     """
     contract_path = Path(contract)
+
+    unknown = sorted(set(target or []) - set(available_generators()))
+    if unknown:
+        err_console.print(
+            f"[bold red]Error:[/] Unknown target(s): {', '.join(unknown)}. "
+            f"Available: {', '.join(available_generators())}"
+        )
+        raise typer.Exit(code=1)
 
     if not contract_path.exists():
         err_console.print(f"[bold red]Error:[/] Path not found: {contract_path}")
@@ -109,14 +120,16 @@ def generate(
         # ── dry-run ───────────────────────────────────────────────────
         if dry_run:
             table = Table("Artifact", "Path", box=box.ROUNDED, show_lines=False)
-            for artifact in build_artifacts(contract_obj, full_project=full_project):
+            for artifact in build_artifacts(contract_obj, full_project=full_project, generators=target):
                 table.add_row(artifact.artifact_type, str(out_path / artifact.path))
             console.print(f"\n[bold]Dry run[/] — {contract_file.name}\n")
             console.print(table)
             continue
 
         # ── generate ──────────────────────────────────────────────────
-        written = write_project_files(contract_obj, out_path, full_project=full_project)
+        written = write_artifacts(
+            build_artifacts(contract_obj, full_project=full_project, generators=target), out_path
+        )
         table = Table("Artifact", "Path", box=box.ROUNDED, show_lines=False)
         for f in written:
             table.add_row(f.artifact_type, str(f.path))

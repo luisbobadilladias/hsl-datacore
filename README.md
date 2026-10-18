@@ -77,6 +77,9 @@ hsl-datacore generate examples/contracts/ --dry-run
 # Include dbt_project.yml, profiles.yml, and scaffold directories
 hsl-datacore generate examples/contracts/customers_orders.yml --full-project
 
+# Run only some generator plugins (repeatable; default: all registered)
+hsl-datacore generate examples/contracts/ --target dbt
+
 # Validate a contract (requires Python 3.10+ and datacontract-cli)
 pip install 'datacontract-cli[all]'
 hsl-datacore generate examples/contracts/customers_orders.yml --validate-only

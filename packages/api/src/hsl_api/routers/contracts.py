@@ -9,8 +9,8 @@ from sqlmodel import Session, select
 
 from hsl_api.database import get_session
 from hsl_api.models import ContractRecord, ContractSummary, GeneratedArtifacts, PRRequest, PRResponse
-from hsl_datacore.artifacts import build_artifacts
 from hsl_datacore.contracts.loader import load_contract, validate_contract
+from hsl_datacore.registry import build_artifacts
 
 router = APIRouter()
 

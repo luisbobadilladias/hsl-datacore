@@ -6,10 +6,10 @@ from hsl_datacore.artifacts import (
     DBT_SCHEMA_YAML,
     DBT_SOURCES_YAML,
     artifacts_by_type,
-    build_artifacts,
 )
 from hsl_datacore.contracts.loader import load_contract
 from hsl_datacore.generators.dbt import generate_dbt_model_sql
+from hsl_datacore.registry import build_artifacts
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 

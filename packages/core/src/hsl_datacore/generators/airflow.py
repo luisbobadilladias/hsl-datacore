@@ -1,5 +1,19 @@
 # src/hsl_datacore/generators/airflow.py
+from pathlib import PurePosixPath
+
+from hsl_datacore.artifacts import AIRFLOW_DAG, Artifact
 from hsl_datacore.contracts.models import Contract
+from hsl_datacore.registry import GenerateContext
+
+
+class AirflowGenerator:
+    """Generator plugin: one Airflow DAG per contract."""
+
+    name = "airflow"
+
+    def generate(self, contract: Contract, ctx: GenerateContext) -> list[Artifact]:
+        path = PurePosixPath("airflow", "dags", f"{contract.dataset_name}_dag.py")
+        return [Artifact(path, generate_airflow_dag(contract), AIRFLOW_DAG)]
 
 
 def _ingest_operator_block(contract: Contract):

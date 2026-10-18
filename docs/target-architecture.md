@@ -64,7 +64,7 @@ hsl-clients/                        private repo, one dir per client — no data
 
 ## Plugin interfaces
 
-Each is a `typing.Protocol`, discovered via `importlib.metadata.entry_points(group="hsl.<kind>")`.
+Each is a `typing.Protocol`, discovered via `importlib.metadata.entry_points(group="hsl_datacore.<kind>")` — e.g. `hsl_datacore.generators` (implemented in `registry.py`).
 
 ```python
 @dataclass

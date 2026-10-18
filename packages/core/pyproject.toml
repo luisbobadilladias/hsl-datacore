@@ -26,6 +26,11 @@ dev = ["pytest>=7.0"]
 [project.scripts]
 hsl-datacore = "hsl_datacore.cli.main:app"
 
+# Generator plugins — other packages can register more under this group
+[project.entry-points."hsl_datacore.generators"]
+dbt = "hsl_datacore.generators.dbt:DbtGenerator"
+airflow = "hsl_datacore.generators.airflow:AirflowGenerator"
+
 [tool.setuptools]
 package-dir = { "" = "src" }
 

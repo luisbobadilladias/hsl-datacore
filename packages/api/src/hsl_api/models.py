@@ -9,9 +9,9 @@ from hsl_datacore.artifacts import (
     DBT_SCHEMA_YAML,
     DBT_SOURCES_YAML,
     artifacts_by_type,
-    build_artifacts,
 )
 from hsl_datacore.contracts.models import Contract
+from hsl_datacore.registry import build_artifacts
 
 
 class ContractRecord(SQLModel, table=True):
