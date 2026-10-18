@@ -10,7 +10,7 @@
 | 2026-10-18 | dlt for ingestion, dbt-core for transformation | Open source, run in-process, fit a small VM |
 | 2026-10-18 | `small` profile hosted on a local Paraguayan provider | Data residency and client trust; profile must be provider-agnostic (no cloud APIs) |
 | 2026-10-18 | BI: Metabase first, Superset later via adapter | Metabase OSS for `small`; tool-neutral `serving` views keep dashboards thin |
-| 2026-10-18 | Secrets: 1Password or Doppler, one vault/project per client | Managed, usable by non-engineers |
+| 2026-10-18 | Secrets: Doppler, one project per client | Clean project-per-client isolation; simple CLI/API |
 | 2026-10-18 | First proof uses a generic ERP sales package, not SIFEN | SIFEN e-invoicing is an unconfirmed idea |
 | 2026-10-18 | Minimum Python 3.10 | 3.9 is EOL; `datacontract-cli` requires 3.10 |
 | 2026-10-18 | Contracts must validate against the official ODCS v3.1.0 JSON Schema; HSL extensions go in `customProperties` | Current contracts fail ODCS validation; staying on the standard is the point of using ODCS |
@@ -23,7 +23,6 @@
 
 | Question | Needed by |
 |---|---|
-| 1Password or Doppler? | Migration step 5 |
 | `managed` orchestrator: Dagster or Airflow? | `managed` profile |
 | `managed` host / cloud beyond BigQuery | `managed` profile |
 | Which local Paraguayan VM provider? | Migration step 9 |

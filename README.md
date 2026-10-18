@@ -1,6 +1,6 @@
 # hsl-datacore
 
-**Version:** `v1.0.0` &nbsp;·&nbsp; **Status:** Active
+**Version:** `v2.0.0` &nbsp;·&nbsp; **Status:** Active
 
 hsl-datacore is a contract-driven data platform builder developed by Luis Bobadilla Dias.
 

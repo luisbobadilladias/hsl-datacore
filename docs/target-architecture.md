@@ -30,7 +30,7 @@ Any scheduler (cron, GitHub Actions, Dagster, Airflow) just invokes `hsl run`. O
 | Warehouse | Postgres (`small`), BigQuery (`managed`) | |
 | BI | Metabase first; Superset adapter later | Metabase OSS uses Postgres as its app DB, not H2 |
 | Orchestration | cron/supercronic (`small`); Dagster or Airflow (`managed`) | See [decisions.md](decisions.md) |
-| Secrets | 1Password or Doppler | One vault/project per client |
+| Secrets | Doppler | One project per client |
 | Docs/lineage | dbt docs + generated data dictionary | |
 
 ## Repository layout
@@ -47,7 +47,7 @@ hsl-datacore/                       platform repo (versioned)
     transform/   dbt  (today's generators: sources.yml, schema tests, models)
     orchestrate/ cron, github_actions, dagster | airflow
     serve/       metabase, superset, email, whatsapp
-    secrets/     env (dev only), onepassword | doppler
+    secrets/     env (dev only), doppler
     docs/        data dictionary, lineage, PII inventory
   model_packages/
     generic_erp_sales/   dbt package + input/output contracts + serving views + dashboard specs

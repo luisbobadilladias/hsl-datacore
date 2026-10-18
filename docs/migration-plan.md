@@ -65,7 +65,7 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 ### 5. Warehouse + secrets `[ ]`
 - [ ] Use column `logicalType` in generated models (casts via the warehouse adapter)
 - [ ] Postgres warehouse adapter (dbt target + dlt destination + schema naming)
-- [ ] `SecretsProvider` interface; env provider for dev; 1Password or Doppler provider (decision needed)
+- [ ] `SecretsProvider` interface; env provider for dev; Doppler provider (one Doppler project per client)
 
 ### 6. Source connectors `[ ]`
 - [ ] dlt-based `sql` (Postgres, MySQL, SQL Server), `files` (Excel, CSV, Google Sheets)

@@ -38,6 +38,8 @@ uvicorn hsl_api.main:app --reload --app-dir packages/api/src   # or after pip in
 docker compose up
 ```
 
+Releases: bump `version` in both `pyproject.toml` files (+ the API's `hsl-datacore>=` floor), add a `CHANGELOG.md` entry, tag `vX.Y.Z` — client repos pin these tags.
+
 Lint with `uvx ruff check packages` (config in `ruff.toml`; `ruff format` is not enforced). CI (`.github/workflows/ci.yml`) runs lint, pytest on Python 3.10 and 3.13, and a `dbt compile` (dbt-duckdb) of the project generated from the example contracts. Requires Python ≥ 3.10.
 
 ## Architecture
