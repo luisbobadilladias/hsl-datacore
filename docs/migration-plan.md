@@ -119,7 +119,6 @@ Validating the five example contracts against the official ODCS v3.1.0 JSON Sche
 - More model packages (`finance_basic`, …)
 - AI add-ons (text-to-SQL over serving views, document extraction)
 - Predictive models
-- Ideas in [ideas/](ideas/)
 
 ## Keep / refactor / park / delete
 

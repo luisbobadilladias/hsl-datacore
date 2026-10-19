@@ -13,7 +13,6 @@
 | 2026-10-18 | Secrets: Doppler, one project per client | Clean project-per-client isolation; simple CLI/API |
 | 2026-10-18 | Generated files never contain credentials: `profiles.yml` uses `env_var()`, values injected at run time from the secrets provider | Generated projects can be committed, shared and inspected safely |
 | 2026-10-18 | Portable casts via dbt cross-database type macros, not per-warehouse type tables | Same model SQL on Postgres and BigQuery with no adapter code |
-| 2026-10-18 | First proof uses a generic ERP sales package, not SIFEN | SIFEN e-invoicing is an unconfirmed idea |
 | 2026-10-18 | Minimum Python 3.10 | 3.9 is EOL; `datacontract-cli` requires 3.10 |
 | 2026-10-18 | Contracts must validate against the official ODCS v3.1.0 JSON Schema; HSL extensions go in `customProperties` | Current contracts fail ODCS validation; staying on the standard is the point of using ODCS |
 | 2026-10-18 | Reserved customProperty names are unprefixed camelCase (`layer`, `dbtSchema`, `pii`, …), not `hsl.*` | Contracts are shown to clients (dictionary, PII inventory) — plain names read better and match ODCS style; the brand prefix carries no meaning. Other names stay free for clients |
