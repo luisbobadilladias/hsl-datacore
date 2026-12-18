@@ -25,12 +25,23 @@ Write an [ODCS v3.1.0](https://bitol-io.github.io/open-data-contract-standard/v3
 ```
 hsl-datacore/
 ├── packages/
-│   ├── core/               # ODCS loader, dbt + Airflow generators, CLI
+│   ├── core/                     # contracts, generators, client runtime, CLI
 │   │   ├── src/hsl_datacore/
-│   │   │   ├── contracts/  # models.py, loader.py
-│   │   │   ├── generators/ # dbt.py, airflow.py, project.py
-│   │   │   ├── io/         # filesystem.py
-│   │   │   └── cli/        # main.py
+│   │   │   ├── contracts/        # ODCS models, loader, bundled JSON Schema
+│   │   │   ├── generators/       # dbt.py, airflow.py, project.py
+│   │   │   ├── clients/          # client.yml config, new-client scaffold, workspace
+│   │   │   ├── sources/          # SQL, files (CSV/Excel), Google Sheets connectors; contract drafts
+│   │   │   ├── warehouses/       # postgres.py
+│   │   │   ├── secrets/          # env.py, doppler.py
+│   │   │   ├── model_packages/   # ready-made analytics (generic_erp_sales)
+│   │   │   ├── serving/          # Metabase dashboards from YAML specs
+│   │   │   ├── notifiers/        # smtp.py
+│   │   │   ├── io/               # filesystem.py
+│   │   │   ├── cli/              # main.py
+│   │   │   ├── ingest.py         # dlt ingestion into raw_<source>
+│   │   │   ├── runtime.py        # `run`: validate → ingest → dbt build → run log → notify
+│   │   │   ├── bundle.py         # deploy/ bundle for the small profile
+│   │   │   └── docs.py           # data dictionary + personal-data inventory
 │   │   ├── examples/contracts/
 │   │   └── tests/
 │   ├── api/                # FastAPI service wrapping core
@@ -108,7 +119,7 @@ hsl-datacore run ../acme-data --skip-ingest --no-notify
 notifications:
   - type: email
     secret: smtp_url          # smtp://user:password@smtp.example.com:587 (smtps:// for 465)
-    to: [operaciones@cliente.com.py]
+    to: [operaciones@example.com]
     when: failure             # failure (default) | always
 ```
 
@@ -120,7 +131,7 @@ Needs the `dbt` extra (`pip install 'hsl-datacore[ingest,dbt]'`). Working files 
 schedule: "0 5 * * *"              # when the VM runs `hsl-datacore run` (client timezone)
 bi:
   adminEmail: luis@example.com     # Metabase admin; password in the metabase_admin_password secret
-  domain: bi.cliente.com.py        # optional: HTTPS through Caddy
+  domain: bi.example.com        # optional: HTTPS through Caddy
   # dashboards: [generic_erp_sales.executive, platform.health]   # default: all available
 ```
 

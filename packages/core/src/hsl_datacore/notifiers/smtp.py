@@ -6,7 +6,7 @@ transactional relay, the hosting provider's server).
     notifications:
       - type: email
         secret: smtp_url                      # see below
-        to: [operaciones@cliente.com.py, luis@example.com]
+        to: [operaciones@example.com, luis@example.com]
         from: "Reportes <reportes@example.com>"   # optional; default: the SMTP user
 
 The secret is an SMTP URL; user and password are percent-encoded (@ → %40):

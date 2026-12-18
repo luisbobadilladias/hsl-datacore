@@ -104,7 +104,7 @@ class NotificationConfig(BaseModel):
         notifications:
           - type: email
             secret: smtp_url          # smtp://user:password@smtp.example.com:587
-            to: [operaciones@cliente.com.py]
+            to: [operaciones@example.com]
             when: failure             # failure (default) | always
     """
     model_config = ConfigDict(extra="allow")
@@ -126,7 +126,7 @@ class BIConfig(_ConfigModel):
 
         bi:
           adminEmail: luis@example.com
-          domain: bi.cliente.com.py      # optional: HTTPS via Caddy in the small bundle
+          domain: bi.example.com      # optional: HTTPS via Caddy in the small bundle
     """
     type: str = "metabase"
     url: str = "http://metabase:3000"           # where hsl-datacore reaches the BI tool (the bundle's service)

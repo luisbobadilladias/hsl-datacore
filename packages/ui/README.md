@@ -16,15 +16,17 @@ It provides:
 npx datacontract-editor
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+Then open the local URL it prints.
 
 ---
 
 ## Docker
 
 ```bash
-docker run -p 3000:3000 datacontract/datacontract-editor
+docker run -p 4173:4173 datacontract/editor
 ```
+
+Then open [http://localhost:4173](http://localhost:4173). `docker compose up` at the repo root starts the same image next to the API.
 
 ---
 
